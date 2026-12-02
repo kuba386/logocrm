@@ -25,7 +25,7 @@ const PUBLIC_PATHS = [
 
 /**
  * Обновляет сессию на каждом запросе и уводит неавторизованных на /login.
- * Между createServerClient и getUser() не должно быть никакой логики —
+ * Между createServerClient и getClaims() не должно быть никакой логики —
  * иначе пользователь может «залипнуть» с протухшим токеном.
  */
 export async function updateSession(request: NextRequest) {
@@ -49,9 +49,12 @@ export async function updateSession(request: NextRequest) {
     },
   })
 
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
+  // getClaims(): JWT проверяется локально по публичному ключу проекта (ES256),
+  // без похода на сервер авторизации; просроченный токен он обновляет по
+  // refresh-токену и пишет cookies через setAll — как раньше getUser().
+  // Отозванная сессия живёт до истечения токена; права проверяет база.
+  const { data } = await supabase.auth.getClaims()
+  const user = data?.claims ?? null
 
   const { pathname } = request.nextUrl
   // '/' — лендинг для гостей; только точное совпадение, иначе публичным стал бы весь сайт.
