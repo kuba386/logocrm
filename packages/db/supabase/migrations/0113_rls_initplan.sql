@@ -150,7 +150,7 @@ declare
 begin
   perform set_config('search_path', '', true);
 
-  select md5(string_agg(c.relname || '|' || p.polname || '|' || p.polcmd || '|' || p.polpermissive || '|' || p.polroles::text,
+  select md5(string_agg(c.relname || '|' || p.polname || '|' || p.polcmd::text || '|' || p.polpermissive::text || '|' || p.polroles::text,
                         ',' order by c.relname, p.polname)),
          count(*)
     into v_sig_before, v_n_before
@@ -194,7 +194,7 @@ begin
     end if;
   end loop;
 
-  select md5(string_agg(c.relname || '|' || p.polname || '|' || p.polcmd || '|' || p.polpermissive || '|' || p.polroles::text,
+  select md5(string_agg(c.relname || '|' || p.polname || '|' || p.polcmd::text || '|' || p.polpermissive::text || '|' || p.polroles::text,
                         ',' order by c.relname, p.polname)),
          count(*)
     into v_sig_after, v_n_after
