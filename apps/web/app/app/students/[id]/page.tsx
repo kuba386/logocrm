@@ -3,6 +3,7 @@ import { notFound, redirect } from 'next/navigation'
 import { formatKgPhone, isSpecialistOnly, whatsappNumber } from '@logocrm/core'
 import { createClient } from '@/lib/supabase/server'
 import { getSessionUser, getMyRole } from '@/lib/session'
+import { getCurrentCenter } from '@/lib/current-center'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { buttonVariants } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
@@ -232,7 +233,7 @@ export default async function StudentPage({
           .eq('student_id', id)
           .order('created_at', { ascending: false })
           .limit(20),
-        supabase.from('centers').select('settings').eq('id', centerId ?? '').maybeSingle(),
+        getCurrentCenter(),
         // Источники оплаты для формы продажи: только живые; архивный источник
         // record_payment примет (известное ограничение 0016), но предлагать его
         // в форме незачем.
@@ -465,7 +466,7 @@ export default async function StudentPage({
         .select('active_subscription_id, lessons_left, ends_at, debt_tiyin, overdrawn_tiyin, lesson_credit_tiyin')
         .eq('student_id', id)
         .maybeSingle(),
-      supabase.from('centers').select('settings').eq('id', centerId ?? '').maybeSingle(),
+      getCurrentCenter(),
     ])
 
     const subscriptionIds = (subsRows ?? []).map((row) => row.id)

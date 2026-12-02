@@ -13,6 +13,7 @@ import {
 } from '@logocrm/core'
 import { createClient } from '@/lib/supabase/server'
 import { getSessionUser, getMyRole } from '@/lib/session'
+import { getCurrentCenter } from '@/lib/current-center'
 import { toAppError } from '@/lib/errors'
 import { debtProblems } from '@/lib/debts'
 import { centerTimeZone, dayInZone, isoDayInZone } from '@/lib/timezone'
@@ -82,7 +83,7 @@ export default async function DebtsPage({
   } = await getSessionUser()
   const centerId = (user?.app_metadata as { center_id?: string } | undefined)?.center_id ?? null
   const [{ data: center }, { data: sourceRows }, { data: centerToday }] = await Promise.all([
-    supabase.from('centers').select('settings').eq('id', centerId ?? '').maybeSingle(),
+    getCurrentCenter(),
     supabase.from('payment_sources').select('id, name').eq('is_active', true).is('deleted_at', null).order('sort'),
     supabase.rpc('center_today', {}),
   ])

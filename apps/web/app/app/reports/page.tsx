@@ -1,6 +1,7 @@
 import { redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
 import { getSessionUser, getMyRole } from '@/lib/session'
+import { getCurrentCenter } from '@/lib/current-center'
 import { isFinance } from '@/lib/roles'
 import { t } from '@/lib/messages'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -38,7 +39,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
     data: { user },
   } = await getSessionUser()
   const centerId = (user?.app_metadata as { center_id?: string } | undefined)?.center_id ?? ''
-  const { data: center } = await supabase.from('centers').select('settings').eq('id', centerId).maybeSingle()
+  const { data: center } = await getCurrentCenter()
   const timeZone = centerTimeZone(center?.settings)
 
   return (

@@ -4,6 +4,7 @@ import { ReceiptText } from 'lucide-react'
 import { formatSom, whatsappNumber } from '@logocrm/core'
 import { createClient } from '@/lib/supabase/server'
 import { getSessionUser, getMyRole } from '@/lib/session'
+import { getCurrentCenter } from '@/lib/current-center'
 import { monthBounds, shiftMonth } from '@/lib/month'
 import { centerTimeZone, dayInZone, formatInTimeZone, isoDayInZone, startOfDayInZone } from '@/lib/timezone'
 import { canPayments, isFinance, roleLabel } from '@/lib/roles'
@@ -100,7 +101,7 @@ export default async function FinancePage({
   const isOwner = role === 'owner'
 
   const centerId = (user.app_metadata as { center_id?: string })?.center_id ?? ''
-  const { data: center } = await supabase.from('centers').select('settings').eq('id', centerId).maybeSingle()
+  const { data: center } = await getCurrentCenter()
   const timeZone = centerTimeZone(center?.settings)
   const today = isoDayInZone(new Date(), timeZone)
 

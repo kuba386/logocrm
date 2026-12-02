@@ -2,6 +2,7 @@ import { notFound, redirect } from 'next/navigation'
 import { amountInWords, formatSom, whatsappNumber } from '@logocrm/core'
 import { createClient } from '@/lib/supabase/server'
 import { getSessionUser, getMyRole } from '@/lib/session'
+import { getCurrentCenter } from '@/lib/current-center'
 import { canPayments } from '@/lib/roles'
 import { centerTimeZone, formatInTimeZone } from '@/lib/timezone'
 import { label } from '@/lib/messages'
@@ -55,7 +56,7 @@ export default async function ReceiptPage({
   const centerId = (user.app_metadata as { center_id?: string })?.center_id ?? ''
   const [{ data: center }, { data: payer }, { data: student }, { data: source }, { data: subscription }, { data: voidRow }] =
     await Promise.all([
-      supabase.from('centers').select('name, settings').eq('id', centerId).maybeSingle(),
+      getCurrentCenter(),
       supabase.rpc('payers_brief').eq('id', payment.payer_id).maybeSingle(),
       payment.student_id
         ? supabase.rpc('students_brief').eq('id', payment.student_id).maybeSingle()

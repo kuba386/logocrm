@@ -3,6 +3,7 @@ import { notFound, redirect } from 'next/navigation'
 import { formatKgPhone, formatSom, whatsappNumber } from '@logocrm/core'
 import { createClient } from '@/lib/supabase/server'
 import { getSessionUser, getMyRole } from '@/lib/session'
+import { getCurrentCenter } from '@/lib/current-center'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { buttonVariants } from '@/components/ui/button'
 import { statusLabel, studentAge } from '@/lib/students'
@@ -90,7 +91,7 @@ export default async function PayerPage({ params }: { params: Promise<{ id: stri
       .order('paid_at', { ascending: false })
       .order('created_at', { ascending: false })
       .limit(10),
-    supabase.from('centers').select('settings').eq('id', centerId).maybeSingle(),
+    getCurrentCenter(),
     // Неоплаченные платежи рассрочки, где плательщик — этот человек: он и
     // будет платить, стойке это нужно видеть до звонка. Состояние считает
     // installments_view (0020), не браузер.

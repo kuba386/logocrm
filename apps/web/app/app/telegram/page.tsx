@@ -1,6 +1,7 @@
 import { redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
 import { getSessionUser, getMyRole } from '@/lib/session'
+import { getCurrentCenter } from '@/lib/current-center'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { centerTimeZone, dayInZone } from '@/lib/timezone'
 import { t } from '@/lib/messages'
@@ -27,7 +28,7 @@ export default async function TelegramPage() {
 
   const centerId = (user.app_metadata as { center_id?: string })?.center_id ?? ''
   const [{ data: center }, { data: account }] = await Promise.all([
-    supabase.from('centers').select('settings').eq('id', centerId).maybeSingle(),
+    getCurrentCenter(),
     supabase
       .from('telegram_accounts')
       .select('linked_at')
