@@ -1,6 +1,6 @@
 'use client'
 
-import { useActionState, useState } from 'react'
+import { useActionState, useRef, useState } from 'react'
 import { useFormStatus } from 'react-dom'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -10,10 +10,10 @@ import { applyStatusPayToMarks, type PayToMarksState } from './actions'
 
 const initial: PayToMarksState = { message: '' }
 
-function Submit({ mode, label, variant }: { mode: 'preview' | 'apply'; label: string; variant: 'default' | 'outline' }) {
+function Submit({ label, variant, onPick }: { label: string; variant: 'default' | 'outline'; onPick: () => void }) {
   const { pending } = useFormStatus()
   return (
-    <Button type="submit" name="mode" value={mode} size="sm" variant={variant} disabled={pending}>
+    <Button type="submit" size="sm" variant={variant} disabled={pending} onClick={onPick}>
       {pending ? 'Секунду…' : label}
     </Button>
   )
@@ -28,18 +28,22 @@ export function PayToMarksForm({ statusId, defaultFrom, paysTeacher }: { statusI
   const [state, action] = useActionState(applyStatusPayToMarks, initial)
   const [from, setFrom] = useState(defaultFrom)
   const [previewedFrom, setPreviewedFrom] = useState<string | null>(null)
+  // Режим — скрытым полем, а не name/value кнопки: submitter до server action
+  // не доходил, и «Применить» молча считало ещё раз (прод, kadamlogo).
+  const modeRef = useRef<HTMLInputElement>(null)
+  const pick = (mode: 'preview' | 'apply') => () => {
+    if (modeRef.current) modeRef.current.value = mode
+    if (mode === 'preview') setPreviewedFrom(from)
+  }
   const canApply = Boolean(state.preview) && previewedFrom === from
 
   return (
     <form
       action={action}
-      onSubmit={(event) => {
-        const submitter = (event.nativeEvent as SubmitEvent).submitter as HTMLButtonElement | null
-        setPreviewedFrom(submitter?.value === 'preview' ? from : null)
-      }}
       className="space-y-2 rounded-md border border-border p-3"
     >
       <input type="hidden" name="id" value={statusId} />
+      <input ref={modeRef} type="hidden" name="mode" defaultValue="preview" />
       <p className="text-sm font-medium">Прошлые отметки</p>
       <p className="text-xs text-muted-foreground">
         Сейчас у статуса {paysTeacher ? 'включена' : 'выключена'} оплата специалисту. Уже поставленные отметки
@@ -58,8 +62,8 @@ export function PayToMarksForm({ statusId, defaultFrom, paysTeacher }: { statusI
             className="w-44"
           />
         </div>
-        <Submit mode="preview" label="Посчитать" variant="outline" />
-        {canApply ? <Submit mode="apply" label="Применить" variant="default" /> : null}
+        <Submit label="Посчитать" variant="outline" onPick={pick('preview')} />
+        {canApply ? <Submit label="Применить" variant="default" onPick={pick('apply')} /> : null}
       </div>
       <FormError message={state.message || undefined} />
       <FormNotice message={state.notice} />
