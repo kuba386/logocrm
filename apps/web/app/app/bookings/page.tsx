@@ -15,7 +15,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { t } from '@/lib/messages'
 import { isFrontDesk } from '@/lib/roles'
 import { cn } from '@/lib/utils'
-import { centerTimeZone, formatInTimeZone } from '@/lib/timezone'
+import { centerTimeZone, formatInTimeZone, isoDayInZone } from '@/lib/timezone'
 import { BookingQueueRow } from './queue-row'
 import { WaitlistRow } from './waitlist-row'
 
@@ -249,7 +249,7 @@ export default async function BookingsPage({
                     <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
                       <p className="font-medium">
                         {w.child_name}
-                        <span className="ml-2 text-sm font-normal text-muted-foreground">{ageLabel(w.child_birth_date)}</span>
+                        <span className="ml-2 text-sm font-normal text-muted-foreground">{ageLabel(w.child_birth_date, isoDayInZone(new Date(), timezone))}</span>
                       </p>
                       <p className="text-xs text-muted-foreground">
                         {t('bookingQueue', 'colCreated')}:{' '}

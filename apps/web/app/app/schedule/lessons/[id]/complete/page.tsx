@@ -6,7 +6,7 @@ import { getMyRole, getSessionUser } from '@/lib/session'
 import { ChevronLeft } from 'lucide-react'
 import { PageHeader } from '@/components/ui/page-header'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { calendarDay, dayInZone, timeInZone, centerTimeZone } from '@/lib/timezone'
+import { calendarDay, dayInZone, isoDayInZone, timeInZone, centerTimeZone } from '@/lib/timezone'
 import { studentAge } from '@/lib/students'
 import type { GoalTrend } from '@/lib/goal-trend'
 import { CompleteLessonForm, type StudentEntry, type ExerciseOption } from './complete-lesson-form'
@@ -172,7 +172,7 @@ export default async function CompleteLessonPage({ params }: { params: Promise<{
       return {
         id: student.id,
         fullName: student.full_name,
-        age: studentAge(student.birth_date),
+        age: studentAge(student.birth_date, isoDayInZone(new Date(), timeZone)),
         goals: (goals ?? [])
           .filter((g) => g.status === 'active')
           .map((g) => ({

@@ -50,6 +50,11 @@ describe('ageLabel', () => {
     expect(ageLabel('2026-09-01', today)).toBe('меньше месяца')
     expect(ageLabel(null, today)).toBe('—')
   })
+
+  it('месяц наступает в день рождения, а не накануне', () => {
+    expect(ageLabel('2019-05-03', '2026-12-02')).toBe('7 лет 6 мес')
+    expect(ageLabel('2019-05-03', '2026-12-03')).toBe('7 лет 7 мес')
+  })
 })
 
 describe('pluralRu', () => {

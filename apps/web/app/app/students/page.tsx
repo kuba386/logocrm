@@ -4,6 +4,8 @@ import { getSessionUser, getMyRole } from '@/lib/session'
 import { toAppError } from '@/lib/errors'
 import { Card, CardContent } from '@/components/ui/card'
 import { PageHeader } from '@/components/ui/page-header'
+import { getCurrentCenter } from '@/lib/current-center'
+import { centerTimeZone, isoDayInZone } from '@/lib/timezone'
 import { AddStudentDialog } from './add-student-dialog'
 import { StudentsTable, type StudentRowView } from './students-table'
 import { getCenterProfile, hasClinic } from '@/lib/center-profile'
@@ -36,12 +38,11 @@ export default async function StudentsPage() {
   // долг, просрочка и аванс из student_balance, одним запросом на всех.
   const canSeeMoney = frontDesk || isFinance
 
-  const { data: teachers } = await supabase
-    .from('teachers')
-    .select('id, full_name')
-    .is('deleted_at', null)
-    .eq('is_active', true)
-    .order('full_name')
+  const [{ data: teachers }, { data: center }] = await Promise.all([
+    supabase.from('teachers').select('id, full_name').is('deleted_at', null).eq('is_active', true).order('full_name'),
+    getCurrentCenter(),
+  ])
+  const today = isoDayInZone(new Date(), centerTimeZone(center?.settings))
 
   const teacherOptions = (teachers ?? []).map((teacher) => ({
     id: teacher.id,
@@ -183,6 +184,7 @@ export default async function StudentsPage() {
             students={studentsWithConclusions}
             teachers={teacherOptions}
             canSeeContacts={canSeeContacts}
+            today={today}
           />
         </CardContent>
       </Card>
