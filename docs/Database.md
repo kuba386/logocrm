@@ -83,6 +83,17 @@ call public.apply_tenant_rls('students');
 call public.apply_audit('students');
 ```
 
+**Сессионные функции в политиках — только в `(select …)`** (0113):
+`current_center()`, `my_role()`, `my_teacher_id()`, `my_payer_id()`,
+`can_finance()`/`can_front_desk()`/`can_payments()` без аргумента,
+`is_platform_admin()`, `auth.uid()`. Без обёртки Postgres вызывает их на
+каждой строке (`my_role()` — поиск в `memberships`): 118 абонементов читались
+90 мс вместо 1 мс. Генераторы `apply_*` уже дают обёрнутую форму, забор
+`tests/0113_rls_initplan.test.sql` роняет CI на политике без обёртки. Функции
+с аргументом из строки (`parent_of_student(student_id)`) не оборачиваются.
+Менять `request.jwt.claims` и читать таблицы с RLS в одном SQL-операторе
+нельзя: обёрнутое значение посчитано до первой строки.
+
 `apply_tenant_rls` даёт доступ `owner`/`admin`. Роли `teacher` и `parent`
 добавляются отдельными политиками:
 
@@ -90,8 +101,8 @@ call public.apply_audit('students');
 create policy students_select_teacher on public.students
   for select to authenticated
   using (
-    center_id = public.current_center()
-    and public.my_role() = 'teacher'
+    center_id = (select public.current_center())
+    and (select public.my_role()) = 'teacher'
     and deleted_at is null
     and exists (
       select 1 from public.lessons l
