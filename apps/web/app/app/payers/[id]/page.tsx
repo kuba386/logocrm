@@ -235,7 +235,7 @@ export default async function PayerPage({ params }: { params: Promise<{ id: stri
                       {child.full_name}
                     </Link>
                     <p className="text-sm text-muted-foreground">
-                      {studentAge(child.birth_date)}, {statusLabel(child.status).toLowerCase()}
+                      {studentAge(child.birth_date, today)}, {statusLabel(child.status).toLowerCase()}
                     </p>
                   </div>
                   <div className="flex flex-wrap items-center gap-1.5">

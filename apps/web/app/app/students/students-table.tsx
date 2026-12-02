@@ -71,10 +71,13 @@ export function StudentsTable({
   students,
   teachers,
   canSeeContacts,
+  today,
 }: {
   students: StudentRowView[]
   teachers: { id: string; fullName: string }[]
   canSeeContacts: boolean
+  /** День в поясе центра — возраст не должен зависеть от часов браузера. */
+  today: string
 }) {
   const terms = useTerms()
   const [query, setQuery] = useState('')
@@ -203,7 +206,7 @@ export function StudentsTable({
                   </Link>
                   {/* На узком экране колонки скрыты — главное из них под именем. */}
                   <span className="block text-xs text-muted-foreground md:hidden">
-                    {studentAge(student.birthDate)}
+                    {studentAge(student.birthDate, today)}
                     <span className="sm:hidden">{student.teacherName ? `, ${student.teacherName}` : ''}</span>
                   </span>
                   {student.money ? (
@@ -212,7 +215,7 @@ export function StudentsTable({
                     </span>
                   ) : null}
                 </TableCell>
-                <TableCell className="hidden text-muted-foreground md:table-cell">{studentAge(student.birthDate)}</TableCell>
+                <TableCell className="hidden text-muted-foreground md:table-cell">{studentAge(student.birthDate, today)}</TableCell>
                 <TableCell className="hidden sm:table-cell">{student.teacherName ?? '—'}</TableCell>
                 <TableCell className="hidden lg:table-cell">
                   <span>{student.payerName ?? '—'}</span>
