@@ -1,5 +1,6 @@
 import { redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
+import { getSessionUser, getMyRole } from '@/lib/session'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { label, t } from '@/lib/messages'
 import { TemplateForm } from './template-form'
@@ -75,10 +76,10 @@ export default async function NotificationsSettingsPage() {
 
   const {
     data: { user },
-  } = await supabase.auth.getUser()
+  } = await getSessionUser()
   if (!user) redirect('/login')
 
-  const { data: role } = await supabase.rpc('my_role')
+  const { data: role } = await getMyRole()
   if (role !== 'owner' && role !== 'admin') redirect('/app')
 
   // Видны и строки центра, и дефолты платформы (center_id is null): политика

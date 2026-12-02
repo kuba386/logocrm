@@ -1,5 +1,6 @@
 import { redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
+import { getMyRole } from '@/lib/session'
 import { isFinance } from '@/lib/roles'
 import { loadErrorMessage } from '@/lib/errors'
 import { MoneyCatalog, type MoneyCatalogRow } from '../money-catalog'
@@ -10,7 +11,7 @@ export const metadata = { title: 'Статьи расходов — LogoCRM' }
 /** Аренда, зарплата, материалы… — разрез расходов в «Отчётах» (0016). Пишут owner/admin/finance. */
 export default async function ExpenseCategoriesPage() {
   const supabase = await createClient()
-  const { data: role } = await supabase.rpc('my_role')
+  const { data: role } = await getMyRole()
   if (!isFinance(role)) redirect('/app')
 
   // Живые строки — tenant_admin/finance write, архивные — expense_categories_read_archived (0028).

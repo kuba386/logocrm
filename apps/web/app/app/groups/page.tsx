@@ -1,5 +1,6 @@
 import { redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
+import { getMyRole } from '@/lib/session'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -109,7 +110,7 @@ function GroupFields({
 export default async function GroupsPage() {
   const supabase = await createClient()
 
-  const { data: role } = await supabase.rpc('my_role')
+  const { data: role } = await getMyRole()
   if (role !== 'owner' && role !== 'admin') redirect('/app')
 
   const [{ data: groups }, { data: services }, { data: teachers }, { data: rooms }, { data: students }] =

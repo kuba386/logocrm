@@ -1,5 +1,6 @@
 import { redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
+import { getSessionUser, getMyRole } from '@/lib/session'
 import { isFinance } from '@/lib/roles'
 import { t } from '@/lib/messages'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -19,7 +20,7 @@ export const metadata = { title: 'Отчёты — LogoCRM' }
 export default async function ReportsPage({ searchParams }: { searchParams: Promise<{ month?: string }> }) {
   const params = await searchParams
   const supabase = await createClient()
-  const { data: role } = await supabase.rpc('my_role')
+  const { data: role } = await getMyRole()
   if (!role) redirect('/select-center')
   if (!isFinance(role)) redirect('/app')
   const isAdmin = role === 'owner' || role === 'admin'
@@ -35,7 +36,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
 
   const {
     data: { user },
-  } = await supabase.auth.getUser()
+  } = await getSessionUser()
   const centerId = (user?.app_metadata as { center_id?: string } | undefined)?.center_id ?? ''
   const { data: center } = await supabase.from('centers').select('settings').eq('id', centerId).maybeSingle()
   const timeZone = centerTimeZone(center?.settings)

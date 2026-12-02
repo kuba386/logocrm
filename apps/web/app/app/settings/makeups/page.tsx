@@ -1,5 +1,6 @@
 import { redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
+import { getMyRole } from '@/lib/session'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { StatusBadge } from '@/components/ui/status-badge'
 import { DisableMakeupsForm, MakeupPolicyForm } from './makeup-forms'
@@ -13,7 +14,7 @@ export const metadata = { title: 'Отработки — LogoCRM' }
  */
 export default async function MakeupsSettingsPage() {
   const supabase = await createClient()
-  const { data: role } = await supabase.rpc('my_role')
+  const { data: role } = await getMyRole()
   if (role !== 'owner' && role !== 'admin') redirect('/app')
 
   const [{ data: policy }, { data: statuses }] = await Promise.all([

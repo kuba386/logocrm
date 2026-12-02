@@ -2,6 +2,7 @@ import Link from 'next/link'
 import { redirect } from 'next/navigation'
 import { workHoursSummary } from '@logocrm/core'
 import { createClient } from '@/lib/supabase/server'
+import { getMyRole } from '@/lib/session'
 import { siteUrl } from '@/lib/env'
 import { toAppError } from '@/lib/errors'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -19,7 +20,7 @@ export const metadata = { title: 'Онлайн-запись — LogoCRM' }
  */
 export default async function BookingSettingsPage() {
   const supabase = await createClient()
-  const { data: role } = await supabase.rpc('my_role')
+  const { data: role } = await getMyRole()
   if (role !== 'owner' && role !== 'admin') redirect('/app')
 
   const [{ data: center }, { data: teachers, error: teachersError }, { data: hours }] = await Promise.all([

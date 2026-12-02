@@ -1,5 +1,6 @@
 import { redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
+import { getMyRole } from '@/lib/session'
 import { isFinance } from '@/lib/roles'
 import { loadErrorMessage } from '@/lib/errors'
 import { MoneyCatalog, type MoneyCatalogRow } from '../money-catalog'
@@ -14,7 +15,7 @@ export const metadata = { title: 'Причины скидок — LogoCRM' }
  */
 export default async function DiscountReasonsPage() {
   const supabase = await createClient()
-  const { data: role } = await supabase.rpc('my_role')
+  const { data: role } = await getMyRole()
   if (!isFinance(role)) redirect('/app')
 
   // Живые строки — tenant_admin/finance write, архивные — discount_reasons_read_archived (0101).

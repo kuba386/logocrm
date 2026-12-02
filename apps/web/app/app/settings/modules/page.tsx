@@ -1,5 +1,5 @@
 import { redirect } from 'next/navigation'
-import { createClient } from '@/lib/supabase/server'
+import { getMyRole } from '@/lib/session'
 import { getCenterProfile } from '@/lib/center-profile'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { StatusBadge } from '@/components/ui/status-badge'
@@ -27,8 +27,7 @@ const MODULES = [
  * пока модуль выключен (решение владельца, Р6).
  */
 export default async function ModulesPage() {
-  const supabase = await createClient()
-  const { data: role } = await supabase.rpc('my_role')
+  const { data: role } = await getMyRole()
   if (role !== 'owner') redirect('/app')
 
   const profile = await getCenterProfile()

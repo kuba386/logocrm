@@ -3,6 +3,7 @@ import { redirect } from 'next/navigation'
 import { ReceiptText } from 'lucide-react'
 import { formatSom, whatsappNumber } from '@logocrm/core'
 import { createClient } from '@/lib/supabase/server'
+import { getSessionUser, getMyRole } from '@/lib/session'
 import { monthBounds, shiftMonth } from '@/lib/month'
 import { centerTimeZone, dayInZone, formatInTimeZone, isoDayInZone, startOfDayInZone } from '@/lib/timezone'
 import { canPayments, isFinance, roleLabel } from '@/lib/roles'
@@ -90,10 +91,10 @@ export default async function FinancePage({
 
   const {
     data: { user },
-  } = await supabase.auth.getUser()
+  } = await getSessionUser()
   if (!user) redirect('/login')
 
-  const { data: role } = await supabase.rpc('my_role')
+  const { data: role } = await getMyRole()
   if (!canPayments(role)) redirect('/app')
   const finance = isFinance(role)
   const isOwner = role === 'owner'

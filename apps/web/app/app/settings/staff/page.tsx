@@ -1,5 +1,6 @@
 import { redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
+import { getSessionUser, getMyRole } from '@/lib/session'
 import { centerTimeZone } from '@/lib/timezone'
 import { siteUrl } from '@/lib/env'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -14,13 +15,13 @@ export default async function StaffPage() {
 
   const {
     data: { user },
-  } = await supabase.auth.getUser()
+  } = await getSessionUser()
 
   if (!user) {
     redirect('/login')
   }
 
-  const { data: role } = await supabase.rpc('my_role')
+  const { data: role } = await getMyRole()
 
   // Витрины и так закрыты RLS, но специалисту незачем видеть пустой экран
   // настроек — уводим его на дашборд.

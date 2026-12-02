@@ -1,5 +1,6 @@
 import { redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
+import { getMyRole } from '@/lib/session'
 import { isFinance } from '@/lib/roles'
 import { loadErrorMessage } from '@/lib/errors'
 import { MoneyCatalog, type MoneyCatalogRow } from '../money-catalog'
@@ -10,7 +11,7 @@ export const metadata = { title: 'Способы оплаты — LogoCRM' }
 /** Наличные, Mbank, перевод… — по ним касса делится на источники (0013). Пишут owner/admin/finance. */
 export default async function PaymentSourcesPage() {
   const supabase = await createClient()
-  const { data: role } = await supabase.rpc('my_role')
+  const { data: role } = await getMyRole()
   if (!isFinance(role)) redirect('/app')
 
   // Политика payment_sources_read_all отдаёт и архивные строки (название
