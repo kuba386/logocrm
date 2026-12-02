@@ -1,5 +1,6 @@
 import { redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
+import { getSessionUser, getMyRole } from '@/lib/session'
 import { toAppError } from '@/lib/errors'
 import { Card, CardContent } from '@/components/ui/card'
 import { PageHeader } from '@/components/ui/page-header'
@@ -14,11 +15,11 @@ export default async function StudentsPage() {
 
   const {
     data: { user },
-  } = await supabase.auth.getUser()
+  } = await getSessionUser()
 
   if (!user) redirect('/login')
 
-  const { data: role } = await supabase.rpc('my_role')
+  const { data: role } = await getMyRole()
   if (!role) redirect('/select-center')
 
   const isAdmin = role === 'owner' || role === 'admin'

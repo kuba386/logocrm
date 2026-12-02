@@ -1,6 +1,7 @@
 import { redirect } from 'next/navigation'
 import { formatSom } from '@logocrm/core'
 import { createClient } from '@/lib/supabase/server'
+import { getSessionUser, getMyRole } from '@/lib/session'
 import { CopyButton } from '@/components/ui/copy-button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
@@ -51,10 +52,10 @@ export default async function PlanPage() {
 
   const {
     data: { user },
-  } = await supabase.auth.getUser()
+  } = await getSessionUser()
   if (!user) redirect('/login')
 
-  const { data: role } = await supabase.rpc('my_role')
+  const { data: role } = await getMyRole()
   if (role !== 'owner' && role !== 'admin') redirect('/app')
 
   const centerId = (user.app_metadata as { center_id?: string })?.center_id ?? null

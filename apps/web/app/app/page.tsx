@@ -1,5 +1,6 @@
 import { redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
+import { getSessionUser, getMyRole } from '@/lib/session'
 import { centerTimeZone } from '@/lib/timezone'
 import { canPayments } from '@/lib/roles'
 import { AdminDashboard } from './dashboard-admin'
@@ -13,10 +14,10 @@ export default async function DashboardPage() {
 
   const {
     data: { user },
-  } = await supabase.auth.getUser()
+  } = await getSessionUser()
   if (!user) redirect('/login')
 
-  const { data: role } = await supabase.rpc('my_role')
+  const { data: role } = await getMyRole()
   if (!role) redirect('/select-center')
 
   const centerId = (user.app_metadata as { center_id?: string })?.center_id ?? null

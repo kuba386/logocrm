@@ -2,6 +2,7 @@ import Link from 'next/link'
 import { redirect } from 'next/navigation'
 import { whatsappNumber } from '@logocrm/core'
 import { createClient } from '@/lib/supabase/server'
+import { getSessionUser, getMyRole } from '@/lib/session'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { t } from '@/lib/messages'
@@ -76,10 +77,10 @@ export default async function FunnelPage({
 
   const {
     data: { user },
-  } = await supabase.auth.getUser()
+  } = await getSessionUser()
   if (!user) redirect('/login')
 
-  const { data: role } = await supabase.rpc('my_role')
+  const { data: role } = await getMyRole()
   if (role !== 'owner' && role !== 'admin') redirect('/app')
 
   const { data: today } = await supabase.rpc('center_today', {})

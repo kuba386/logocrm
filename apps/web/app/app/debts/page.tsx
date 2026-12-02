@@ -12,6 +12,7 @@ import {
   pluralRu,
 } from '@logocrm/core'
 import { createClient } from '@/lib/supabase/server'
+import { getSessionUser, getMyRole } from '@/lib/session'
 import { toAppError } from '@/lib/errors'
 import { debtProblems } from '@/lib/debts'
 import { centerTimeZone, dayInZone, isoDayInZone } from '@/lib/timezone'
@@ -71,14 +72,14 @@ export default async function DebtsPage({
 
   const supabase = await createClient()
 
-  const { data: role } = await supabase.rpc('my_role')
+  const { data: role } = await getMyRole()
   // Принимать оплату долга могут все, кто принимает платежи (can_payments, 0087):
   // регистратор на стойке — когда родитель пришёл. Списание — только owner (SQL).
   if (!canPayments(role)) redirect('/app')
 
   const {
     data: { user },
-  } = await supabase.auth.getUser()
+  } = await getSessionUser()
   const centerId = (user?.app_metadata as { center_id?: string } | undefined)?.center_id ?? null
   const [{ data: center }, { data: sourceRows }, { data: centerToday }] = await Promise.all([
     supabase.from('centers').select('settings').eq('id', centerId ?? '').maybeSingle(),

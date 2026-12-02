@@ -1,4 +1,4 @@
-import { createClient } from '@/lib/supabase/server'
+import { getMyRole } from '@/lib/session'
 import { centerTerms } from '@logocrm/core'
 import { isFinance } from '@/lib/roles'
 import { getCenterProfile } from '@/lib/center-profile'
@@ -32,8 +32,7 @@ const FINANCE_SECTIONS = new Set([
  * подменю: показываем те разделы, куда роль пустят, как и главное меню.
  */
 export default async function SettingsLayout({ children }: { children: React.ReactNode }) {
-  const supabase = await createClient()
-  const [{ data: role }, profile] = await Promise.all([supabase.rpc('my_role'), getCenterProfile()])
+  const [{ data: role }, profile] = await Promise.all([getMyRole(), getCenterProfile()])
   const isAdmin = role === 'owner' || role === 'admin'
   const terms = centerTerms(profile.kind)
   // Слова по типу центра (0104); «Модули» — только владельцу: включает их он.

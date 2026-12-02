@@ -1,6 +1,7 @@
 import { redirect } from 'next/navigation'
 import { formatSom } from '@logocrm/core'
 import { createClient } from '@/lib/supabase/server'
+import { getSessionUser, getMyRole } from '@/lib/session'
 import { centerTimeZone, formatInTimeZone, isoDayInZone } from '@/lib/timezone'
 import { isFinance } from '@/lib/roles'
 import { label, t } from '@/lib/messages'
@@ -31,11 +32,11 @@ export default async function TeacherRatesPage() {
 
   const {
     data: { user },
-  } = await supabase.auth.getUser()
+  } = await getSessionUser()
   if (!user) redirect('/login')
 
   // Ставки — деньги сотрудников: owner/admin/finance (tenant_finance_insert, 0028).
-  const { data: role } = await supabase.rpc('my_role')
+  const { data: role } = await getMyRole()
   if (!isFinance(role)) redirect('/app')
 
   const centerId = (user.app_metadata as { center_id?: string })?.center_id ?? ''

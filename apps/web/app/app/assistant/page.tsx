@@ -1,5 +1,6 @@
 import { redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
+import { getMyRole } from '@/lib/session'
 import { t } from '@/lib/messages'
 import { isAssistantConfigured } from '@/lib/openai'
 import { FormNotice } from '@/components/ui/alert'
@@ -13,7 +14,7 @@ export const metadata = { title: 'Ассистент — LogoCRM' }
  */
 export default async function AssistantPage() {
   const supabase = await createClient()
-  const { data: role } = await supabase.rpc('my_role')
+  const { data: role } = await getMyRole()
   if (!role) redirect('/select-center')
   if (role === 'parent') redirect('/app')
 

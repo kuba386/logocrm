@@ -1,6 +1,7 @@
 import { redirect } from 'next/navigation'
 import { toSom } from '@logocrm/core'
 import { createClient } from '@/lib/supabase/server'
+import { getMyRole } from '@/lib/session'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -143,7 +144,7 @@ function TypeFields({
 export default async function SubscriptionTypesPage() {
   const supabase = await createClient()
 
-  const { data: role } = await supabase.rpc('my_role')
+  const { data: role } = await getMyRole()
   if (role !== 'owner' && role !== 'admin') redirect('/app')
 
   const [{ data: types, error: loadError }, { data: services }, { data: extras }] = await Promise.all([

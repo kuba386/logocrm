@@ -1,6 +1,7 @@
 import { cache } from 'react'
 import { isCenterKind, type CenterKind } from '@logocrm/core'
 import { createClient } from '@/lib/supabase/server'
+import { getSessionUser } from '@/lib/session'
 
 export type CenterProfile = {
   kind: CenterKind
@@ -18,7 +19,7 @@ export const getCenterProfile = cache(async (): Promise<CenterProfile> => {
   const supabase = await createClient()
   const {
     data: { user },
-  } = await supabase.auth.getUser()
+  } = await getSessionUser()
   const centerId = (user?.app_metadata as { center_id?: string } | undefined)?.center_id ?? null
   if (!centerId) return { kind: 'speech', modules: new Set() }
 

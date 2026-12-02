@@ -2,6 +2,7 @@ import Link from 'next/link'
 import { notFound, redirect } from 'next/navigation'
 import { formatKgPhone, formatSom, whatsappNumber } from '@logocrm/core'
 import { createClient } from '@/lib/supabase/server'
+import { getSessionUser, getMyRole } from '@/lib/session'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { buttonVariants } from '@/components/ui/button'
 import { statusLabel, studentAge } from '@/lib/students'
@@ -28,13 +29,13 @@ export default async function PayerPage({ params }: { params: Promise<{ id: stri
 
   const {
     data: { user },
-  } = await supabase.auth.getUser()
+  } = await getSessionUser()
   if (!user) redirect('/login')
 
   // Гейт — RLS, не роль в коде (0062): карточку читают те, кому payers
   // читаемы (owner/admin, registrar, родитель — свою); остальным строка не
   // придёт → notFound. Иначе поиск отдавал бы строки, которые нельзя открыть.
-  const { data: role } = await supabase.rpc('my_role')
+  const { data: role } = await getMyRole()
   const frontDesk = isFrontDesk(role)
 
   const { data: payer } = await supabase

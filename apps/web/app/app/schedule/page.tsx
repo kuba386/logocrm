@@ -1,6 +1,7 @@
 import { redirect } from 'next/navigation'
 import { pickSavedFilterParams } from '@logocrm/core'
 import { createClient } from '@/lib/supabase/server'
+import { getSessionUser, getMyRole } from '@/lib/session'
 import { Card, CardContent, CardDescription, CardHeader } from '@/components/ui/card'
 import { PageHeader } from '@/components/ui/page-header'
 import { PeriodNav } from '@/components/ui/period-nav'
@@ -31,10 +32,10 @@ export default async function SchedulePage({
 
   const {
     data: { user },
-  } = await supabase.auth.getUser()
+  } = await getSessionUser()
   if (!user) redirect('/login')
 
-  const { data: role } = await supabase.rpc('my_role')
+  const { data: role } = await getMyRole()
   if (!role) redirect('/select-center')
   // Бухгалтеру lessons закрыты политикой (0031) — редирект вместо пустой сетки.
   if (role === 'finance') redirect('/app')

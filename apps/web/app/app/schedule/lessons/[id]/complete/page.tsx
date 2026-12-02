@@ -2,6 +2,7 @@ import Link from 'next/link'
 import { notFound, redirect } from 'next/navigation'
 import { isSpecialistOnly } from '@logocrm/core'
 import { createClient } from '@/lib/supabase/server'
+import { getMyRole, getSessionUser } from '@/lib/session'
 import { ChevronLeft } from 'lucide-react'
 import { PageHeader } from '@/components/ui/page-header'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -45,11 +46,11 @@ export default async function CompleteLessonPage({ params }: { params: Promise<{
 
   const {
     data: { user },
-  } = await supabase.auth.getUser()
+  } = await getSessionUser()
   if (!user) redirect('/login')
 
   const [{ data: role }, { data: myTeacherId }, { data: center }] = await Promise.all([
-    supabase.rpc('my_role'),
+    getMyRole(),
     supabase.rpc('my_teacher_id'),
     supabase.rpc('current_center'),
   ])

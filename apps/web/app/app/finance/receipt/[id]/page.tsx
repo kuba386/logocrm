@@ -1,6 +1,7 @@
 import { notFound, redirect } from 'next/navigation'
 import { amountInWords, formatSom, whatsappNumber } from '@logocrm/core'
 import { createClient } from '@/lib/supabase/server'
+import { getSessionUser, getMyRole } from '@/lib/session'
 import { canPayments } from '@/lib/roles'
 import { centerTimeZone, formatInTimeZone } from '@/lib/timezone'
 import { label } from '@/lib/messages'
@@ -38,10 +39,10 @@ export default async function ReceiptPage({
   const supabase = await createClient()
   const {
     data: { user },
-  } = await supabase.auth.getUser()
+  } = await getSessionUser()
   if (!user) redirect('/login')
 
-  const { data: role } = await supabase.rpc('my_role')
+  const { data: role } = await getMyRole()
   if (!canPayments(role)) redirect('/app')
 
   const { data: payment } = await supabase

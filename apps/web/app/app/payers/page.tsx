@@ -2,6 +2,7 @@ import Link from 'next/link'
 import { redirect } from 'next/navigation'
 import { formatKgPhone, whatsappNumber } from '@logocrm/core'
 import { createClient } from '@/lib/supabase/server'
+import { getSessionUser, getMyRole } from '@/lib/session'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { buttonVariants } from '@/components/ui/button'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
@@ -15,13 +16,13 @@ export default async function PayersPage() {
 
   const {
     data: { user },
-  } = await supabase.auth.getUser()
+  } = await getSessionUser()
   if (!user) redirect('/login')
 
   // Стойка ведёт карточки семей (матрица прав: /app/payers — registrar В;
   // RLS payers — registrar write, 0028). Бухгалтеру payers закрыты целиком
   // (0031 Р7): payers_with_stats у него пуст — не пускаем, а не рисуем пустоту.
-  const { data: role } = await supabase.rpc('my_role')
+  const { data: role } = await getMyRole()
   if (role !== 'owner' && role !== 'admin' && role !== 'registrar') redirect('/app')
 
   const { data: payers, error: loadError } = await supabase

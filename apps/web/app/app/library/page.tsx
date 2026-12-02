@@ -1,5 +1,6 @@
 import { redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
+import { getSessionUser, getMyRole } from '@/lib/session'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { CatalogForm } from '@/components/ui/catalog-form'
 import { DialogButton } from '@/components/ui/dialog-button'
@@ -18,10 +19,10 @@ export default async function LibraryPage() {
 
   const {
     data: { user },
-  } = await supabase.auth.getUser()
+  } = await getSessionUser()
   if (!user) redirect('/login')
 
-  const { data: role } = await supabase.rpc('my_role')
+  const { data: role } = await getMyRole()
   // Библиотека — рабочий инструмент занятия: регистратору и бухгалтеру она
   // не нужна, а родителю нечего добавлять в ДЗ — он смотрит уже выданное
   // на карточке ребёнка.

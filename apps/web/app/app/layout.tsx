@@ -1,6 +1,7 @@
 import Link from 'next/link'
 import { redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
+import { getSessionUser, getMyRole } from '@/lib/session'
 import { signOut } from '@/app/login/actions'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { canPayments, isFinance, isFrontDesk, roleLabel } from '@/lib/roles'
@@ -26,7 +27,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
 
   const {
     data: { user },
-  } = await supabase.auth.getUser()
+  } = await getSessionUser()
 
   if (!user) {
     redirect('/login')
@@ -36,7 +37,12 @@ export default async function AppLayout({ children }: { children: React.ReactNod
 
   // Администратор платформы — роль вне memberships (0049): у него может не
   // быть ни одного центра, тогда его место — /admin, а не «создайте центр».
-  const { data: isPlatformAdmin } = await supabase.rpc('is_platform_admin')
+  // Роль читаем из БД, а не из JWT: членство могли отозвать, пока токен жив.
+  // Оба запроса независимы — параллельно, а не друг за другом.
+  const [{ data: isPlatformAdmin }, { data: role }] = await Promise.all([
+    supabase.rpc('is_platform_admin'),
+    centerId ? getMyRole() : Promise.resolve({ data: null }),
+  ])
 
   if (!centerId) {
     const { data: memberships } = await supabase.from('memberships').select('center_id').limit(1)
@@ -48,9 +54,6 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           : await noCenterRedirectPath(supabase),
     )
   }
-
-  // Роль читаем из БД, а не из JWT: членство могли отозвать, пока токен жив.
-  const { data: role } = await supabase.rpc('my_role')
 
   if (!role) {
     redirect('/select-center')
