@@ -6,6 +6,21 @@
  */
 export const DEFAULT_TIME_ZONE = 'Asia/Bishkek'
 
+// Конструктор Intl.DateTimeFormat дорогой (~0,2 мс), format() — почти
+// бесплатный. Расписание форматирует сотни дат за рендер: держим по одному
+// экземпляру на локаль и набор опций.
+const formatters = new Map<string, Intl.DateTimeFormat>()
+
+function dateFormatter(locale: string, options: Intl.DateTimeFormatOptions): Intl.DateTimeFormat {
+  const key = locale + JSON.stringify(options)
+  let formatter = formatters.get(key)
+  if (!formatter) {
+    formatter = new Intl.DateTimeFormat(locale, options)
+    formatters.set(key, formatter)
+  }
+  return formatter
+}
+
 export function centerTimeZone(settings: unknown): string {
   if (settings && typeof settings === 'object' && 'timezone' in settings) {
     const value = (settings as { timezone?: unknown }).timezone
@@ -20,7 +35,7 @@ export function formatInTimeZone(
   options: Intl.DateTimeFormatOptions,
 ): string {
   const date = iso instanceof Date ? iso : new Date(iso)
-  return new Intl.DateTimeFormat('ru-RU', { timeZone, ...options }).format(date)
+  return dateFormatter('ru-RU', { timeZone, ...options }).format(date)
 }
 
 /** «10:00» в поясе центра. */
@@ -51,7 +66,7 @@ export function monthLabel(first: string): string {
 /** Календарный день ГГГГ-ММ-ДД в поясе центра. */
 export function isoDayInZone(iso: string | Date, timeZone: string): string {
   const date = iso instanceof Date ? iso : new Date(iso)
-  const parts = new Intl.DateTimeFormat('en-CA', {
+  const parts = dateFormatter('en-CA', {
     timeZone,
     year: 'numeric',
     month: '2-digit',
@@ -76,7 +91,7 @@ export function addDays(day: string, days: number): string {
 
 /** Смещение пояса от UTC в минутах на момент date («360» для Asia/Bishkek, UTC+6). */
 function tzOffsetMinutes(date: Date, timeZone: string): number {
-  const parts = new Intl.DateTimeFormat('en-US', {
+  const parts = dateFormatter('en-US', {
     timeZone,
     hourCycle: 'h23',
     year: 'numeric',
