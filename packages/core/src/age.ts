@@ -60,10 +60,14 @@ function plural(value: number, one: string, few: string, many: string): string {
   }
 }
 
-/** «4 года 3 мес», «11 месяцев», «1 год». */
+/**
+ * «4 года 3 мес», «11 месяцев», «1 год». today обязателен — день в поясе
+ * центра (ГГГГ-ММ-ДД): new Date() по умолчанию давал разный возраст на
+ * сервере (UTC) и в браузере, React ронял гидратацию списка учеников (#418).
+ */
 export function ageLabel(
   birthDate: Date | string | null | undefined,
-  today: Date | string = new Date(),
+  today: Date | string,
 ): string {
   if (!birthDate) return '—'
 

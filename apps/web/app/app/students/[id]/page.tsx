@@ -584,6 +584,9 @@ export default async function StudentPage({
     ? await supabase.from('centers').select('name, settings').eq('id', clinicalCenterId ?? '').maybeSingle()
     : { data: null }
   const clinicalTimeZone = centerTimeZone(clinicalCenter?.settings)
+  // Возраст видят все роли, а clinicalCenter читается не для каждой.
+  const { data: ageCenter } = await getCurrentCenter()
+  const ageToday = isoDayInZone(new Date(), centerTimeZone(ageCenter?.settings))
 
   // Отчёт за месяц (0043): текущий месяц в поясе центра плюс пять
   // предыдущих; первый отчёт грузится здесь, смена месяца — действием.
@@ -1491,7 +1494,7 @@ export default async function StudentPage({
           <h1 className="page-title">{student.fullName}</h1>
           <p className="text-sm">
             {student.birthDate ? `Дата рождения: ${calendarDay(student.birthDate, { day: 'numeric', month: 'long', year: 'numeric' })}, ` : ''}
-            {studentAge(student.birthDate)}
+            {studentAge(student.birthDate, ageToday)}
             {teacherName ? `. Специалист: ${teacherName}` : ''}
           </p>
         </div>
@@ -1510,7 +1513,7 @@ export default async function StudentPage({
           aside={
             <StatusBadge tone={STUDENT_STATUS_TONES[student.status] ?? 'neutral'}>{statusLabel(student.status)}</StatusBadge>
           }
-          description={`${studentAge(student.birthDate)}, ${teacherName ? `специалист: ${teacherName}` : 'специалист не назначен'}`}
+          description={`${studentAge(student.birthDate, ageToday)}, ${teacherName ? `специалист: ${teacherName}` : 'специалист не назначен'}`}
         />
         {(isAdmin || isRegistrar) && 'funnel_stage' in base && base.funnel_stage ? (
           <FunnelStageWidget studentId={student.id} stage={base.funnel_stage as FunnelStage} />

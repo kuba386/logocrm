@@ -58,7 +58,7 @@ export function funnelStageLabel(stage: string | null | undefined): string {
 
 export const PAYER_RELATIONS = ['мама', 'папа', 'бабушка', 'дедушка', 'опекун', 'другое'] as const
 
-/** Общая для списка и карточки строка возраста. */
-export function studentAge(birthDate: string | null | undefined): string {
-  return ageLabel(birthDate ?? null)
+/** Общая для списка и карточки строка возраста; today — день в поясе центра (isoDayInZone). */
+export function studentAge(birthDate: string | null | undefined, today: string): string {
+  return ageLabel(birthDate ?? null, today)
 }

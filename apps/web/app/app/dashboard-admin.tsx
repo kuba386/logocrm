@@ -1,38 +1,18 @@
 import Link from 'next/link'
-import { Suspense, cache } from 'react'
 import { createClient } from '@/lib/supabase/server'
 import { addDays, dayInZone, isoDayInZone, startOfDayInZone, timeInZone } from '@/lib/timezone'
 import { debtSummaryLine, debtTopAmountLine, formatSom, parseDebtSummary } from '@logocrm/core'
 import { AlarmClock, Banknote, CalendarDays, Hourglass, TrendingUp, Wallet } from 'lucide-react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { Skeleton } from '@/components/ui/skeleton'
 import { StatTile } from '@/components/ui/stat-tile'
 import { t } from '@/lib/messages'
 import { toAppError } from '@/lib/errors'
 import { PageHeader } from '@/components/ui/page-header'
 import { SetupChecklist } from './setup-checklist'
 
-/**
- * Дашборд администратора: сколько занятий сегодня, у кого заканчивается
- * абонемент, у кого долг, плюс деньги месяца (этап 5): выручка из
- * revenue_by_month, касса из cash_by_source, просрочки из installments_view.
- * Витрины считает база; под registrar выручка и касса пусты по RLS —
- * карточки скрываются флагом finance, а не «покажем нули». Под finance
- * закрыты lessons (0031) — блок занятий скрывается флагом showLessons.
- * Имена учеников — students_brief(): единственный источник без заметок,
- * общий для всех четырёх ролей этого дашборда.
- *
- * Отдаётся частями (Suspense внутри страницы, не loading.tsx над /app):
- * заголовок и чек-лист сразу, плитки занятий/остатков/долгов, денежные
- * плитки и карточки — по мере готовности, каждая со своим каркасом. Данные
- * общие через cache(): плитки и карточки читают один запрос.
- */
-type Range = { todayStart: string; todayEnd: string }
-
-function dayRange(timeZone: string): Range & { today: string; monthFirst: string } {
+function dayRange(timeZone: string): { todayStart: string; todayEnd: string; monthFirst: string } {
   const today = isoDayInZone(new Date(), timeZone)
   return {
-    today,
     todayStart: startOfDayInZone(today, timeZone),
     todayEnd: startOfDayInZone(addDays(today, 1), timeZone),
     monthFirst: `${today.slice(0, 7)}-01`,
@@ -40,7 +20,7 @@ function dayRange(timeZone: string): Range & { today: string; monthFirst: string
 }
 
 /** Занятия сегодня, заканчивающиеся абонементы, долги — общие для плиток и карточек. */
-const loadOps = cache(async (todayStart: string, todayEnd: string, showLessons: boolean) => {
+async function loadOps(todayStart: string, todayEnd: string, showLessons: boolean) {
   const supabase = await createClient()
   const [{ data: lessonRows }, { data: lowBalanceRows }, { data: debtJson, error: debtError }] = await Promise.all([
     showLessons
@@ -77,10 +57,10 @@ const loadOps = cache(async (todayStart: string, todayEnd: string, showLessons: 
     // Исчерпанный остаток без денег — не долг: в карточку не попадает.
     debtTop: debt.top.filter((row) => !row.zeroLeft),
   }
-})
+}
 
 /** Деньги месяца из витрин и просрочки рассрочек. */
-const loadMoney = cache(async (monthFirst: string, finance: boolean) => {
+async function loadMoney(monthFirst: string, finance: boolean) {
   const supabase = await createClient()
   const [{ data: revenueRows }, { data: cashRows }, { count: overdueCount }] = await Promise.all([
     finance ? supabase.from('revenue_by_month').select('revenue_tiyin, visits').eq('month', monthFirst) : Promise.resolve({ data: [] }),
@@ -97,9 +77,12 @@ const loadMoney = cache(async (monthFirst: string, finance: boolean) => {
     cashTotal: (cashRows ?? []).reduce((s, r) => s + (r.total_tiyin ?? 0), 0),
     overdueCount: overdueCount ?? 0,
   }
-})
+}
 
-function debtorsLabelOf(ops: Pick<Awaited<ReturnType<typeof loadOps>>, 'debt' | 'debtError'>): string {
+type Ops = Awaited<ReturnType<typeof loadOps>>
+type Money = Awaited<ReturnType<typeof loadMoney>>
+
+function debtorsLabelOf(ops: Pick<Ops, 'debt' | 'debtError'>): string {
   return ops.debtError
     ? toAppError(ops.debtError, 'Не удалось загрузить долги').message
     : ops.debt.debtorsN > 0
@@ -107,6 +90,21 @@ function debtorsLabelOf(ops: Pick<Awaited<ReturnType<typeof loadOps>>, 'debt' | 
       : t('dashboard', 'debtorsNone')
 }
 
+/**
+ * Дашборд администратора: сколько занятий сегодня, у кого заканчивается
+ * абонемент, у кого долг, плюс деньги месяца (этап 5): выручка из
+ * revenue_by_month, касса из cash_by_source, просрочки из installments_view.
+ * Витрины считает база; под registrar выручка и касса пусты по RLS —
+ * карточки скрываются флагом finance, а не «покажем нули». Под finance
+ * закрыты lessons (0031) — блок занятий скрывается флагом showLessons.
+ * Имена учеников — students_brief(): единственный источник без заметок,
+ * общий для всех четырёх ролей этого дашборда.
+ *
+ * Без Suspense: с ним ответ действия «Скрыть» на плашке настройки иногда не
+ * завершался — плашка не исчезала (e2e signup, тот же симптом, что #221), а
+ * выигрыш был ~0,1 с. Скорость держит одна волна запросов: операционные
+ * данные и деньги идут параллельно, следом — только имена.
+ */
 export async function AdminDashboard({
   timeZone,
   finance = true,
@@ -123,7 +121,10 @@ export async function AdminDashboard({
   setupCenterId?: string | null
 }) {
   const range = dayRange(timeZone)
-  const ops = { todayStart: range.todayStart, todayEnd: range.todayEnd, showLessons }
+  const [ops, money] = await Promise.all([
+    loadOps(range.todayStart, range.todayEnd, showLessons),
+    loadMoney(range.monthFirst, finance),
+  ])
 
   return (
     <div className="space-y-6">
@@ -132,30 +133,19 @@ export async function AdminDashboard({
       {setupCenterId ? <SetupChecklist centerId={setupCenterId} /> : null}
 
       <div className="grid grid-cols-[repeat(auto-fit,minmax(9.5rem,1fr))] gap-3">
-        <Suspense fallback={<TileSkeletons count={showLessons ? 3 : 2} />}>
-          <OpsTiles {...ops} canOpenDebts={canOpenDebts} />
-        </Suspense>
-        <Suspense fallback={<TileSkeletons count={finance ? 3 : 1} />}>
-          <MoneyTiles monthFirst={range.monthFirst} finance={finance} />
-        </Suspense>
+        <OpsTiles ops={ops} showLessons={showLessons} canOpenDebts={canOpenDebts} />
+        <MoneyTiles money={money} finance={finance} />
       </div>
 
       <div className="grid gap-4 lg:grid-cols-3">
-        <Suspense fallback={<CardSkeletons count={showLessons ? 3 : 2} />}>
-          <OpsCards {...ops} timeZone={timeZone} canOpenDebts={canOpenDebts} />
-        </Suspense>
+        <OpsCards ops={ops} showLessons={showLessons} timeZone={timeZone} canOpenDebts={canOpenDebts} />
       </div>
     </div>
   )
 }
 
-async function OpsTiles({
-  todayStart,
-  todayEnd,
-  showLessons,
-  canOpenDebts,
-}: Range & { showLessons: boolean; canOpenDebts: boolean }) {
-  const { lessons, lowBalance, debt, debtError } = await loadOps(todayStart, todayEnd, showLessons)
+function OpsTiles({ ops, showLessons, canOpenDebts }: { ops: Ops; showLessons: boolean; canOpenDebts: boolean }) {
+  const { lessons, lowBalance, debt, debtError } = ops
   const done = lessons.filter((l) => l.status === 'done').length
   const cancelled = lessons.filter((l) => l.status === 'cancelled').length
   return (
@@ -190,8 +180,8 @@ async function OpsTiles({
   )
 }
 
-async function MoneyTiles({ monthFirst, finance }: { monthFirst: string; finance: boolean }) {
-  const { revenue, visits, cashTotal, overdueCount } = await loadMoney(monthFirst, finance)
+function MoneyTiles({ money, finance }: { money: Money; finance: boolean }) {
+  const { revenue, visits, cashTotal, overdueCount } = money
   return (
     <>
       {finance ? (
@@ -226,14 +216,17 @@ async function MoneyTiles({ monthFirst, finance }: { monthFirst: string; finance
 }
 
 async function OpsCards({
-  todayStart,
-  todayEnd,
+  ops,
   showLessons,
   timeZone,
   canOpenDebts,
-}: Range & { showLessons: boolean; timeZone: string; canOpenDebts: boolean }) {
-  const data = await loadOps(todayStart, todayEnd, showLessons)
-  const { lessons, lowBalance, debt, debtError, debtTop } = data
+}: {
+  ops: Ops
+  showLessons: boolean
+  timeZone: string
+  canOpenDebts: boolean
+}) {
+  const { lessons, lowBalance, debt, debtError, debtTop } = ops
   const supabase = await createClient()
 
   const studentIds = [
@@ -254,7 +247,7 @@ async function OpsCards({
 
   const upcomingAll = lessons.filter((l) => l.status === 'planned' && l.starts_at >= new Date().toISOString())
   const upcoming = upcomingAll.slice(0, 6)
-  const debtorsLabel = debtorsLabelOf(data)
+  const debtorsLabel = debtorsLabelOf(ops)
 
   return (
     <>
@@ -335,39 +328,6 @@ async function OpsCards({
           ) : null}
         </CardContent>
       </Card>
-    </>
-  )
-}
-
-function TileSkeletons({ count }: { count: number }) {
-  return (
-    <>
-      {Array.from({ length: count }, (_, i) => (
-        <div key={i} className="min-w-0 rounded-xl border border-border bg-card p-4">
-          <Skeleton className="h-9 w-9 rounded-full" />
-          <Skeleton className="mt-3 h-7 w-16" />
-          <Skeleton className="mt-2 h-4 w-24" />
-        </div>
-      ))}
-    </>
-  )
-}
-
-function CardSkeletons({ count }: { count: number }) {
-  return (
-    <>
-      {Array.from({ length: count }, (_, i) => (
-        <Card key={i}>
-          <CardHeader>
-            <Skeleton className="h-5 w-40" />
-          </CardHeader>
-          <CardContent className="space-y-2">
-            <Skeleton className="h-4 w-full" />
-            <Skeleton className="h-4 w-5/6" />
-            <Skeleton className="h-4 w-2/3" />
-          </CardContent>
-        </Card>
-      ))}
     </>
   )
 }
