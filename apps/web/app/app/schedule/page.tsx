@@ -2,6 +2,7 @@ import { redirect } from 'next/navigation'
 import { pickSavedFilterParams } from '@logocrm/core'
 import { createClient } from '@/lib/supabase/server'
 import { getSessionUser, getMyRole } from '@/lib/session'
+import { getCurrentCenter } from '@/lib/current-center'
 import { Card, CardContent, CardDescription, CardHeader } from '@/components/ui/card'
 import { PageHeader } from '@/components/ui/page-header'
 import { PeriodNav } from '@/components/ui/period-nav'
@@ -72,7 +73,7 @@ export default async function SchedulePage({
     { data: myTeacherId },
     savedFilters,
   ] = await Promise.all([
-    supabase.from('centers').select('settings').eq('id', centerId ?? '').maybeSingle(),
+    getCurrentCenter(),
     loadLessons(guessedWeek),
     supabase.from('teachers').select('id, full_name').is('deleted_at', null).eq('is_active', true).order('full_name'),
     supabase.from('rooms').select('id, name').is('deleted_at', null).eq('is_active', true).order('name'),

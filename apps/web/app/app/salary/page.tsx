@@ -3,6 +3,7 @@ import { redirect } from 'next/navigation'
 import { formatSom } from '@logocrm/core'
 import { createClient } from '@/lib/supabase/server'
 import { getSessionUser, getMyRole } from '@/lib/session'
+import { getCurrentCenter } from '@/lib/current-center'
 import { centerTimeZone, dayInZone, formatInTimeZone, isoDayInZone } from '@/lib/timezone'
 import { isFinance } from '@/lib/roles'
 import { label, t } from '@/lib/messages'
@@ -51,7 +52,7 @@ export default async function SalaryPage({
   const isOwner = role === 'owner'
 
   const centerId = (user.app_metadata as { center_id?: string })?.center_id ?? ''
-  const { data: center } = await supabase.from('centers').select('settings').eq('id', centerId).maybeSingle()
+  const { data: center } = await getCurrentCenter()
   const timeZone = centerTimeZone(center?.settings)
   const today = isoDayInZone(new Date(), timeZone)
 

@@ -2,6 +2,7 @@ import Link from 'next/link'
 import { redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
 import { getSessionUser, getMyRole } from '@/lib/session'
+import { getCurrentCenter } from '@/lib/current-center'
 import { signOut } from '@/app/login/actions'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { canPayments, isFinance, isFrontDesk, roleLabel } from '@/lib/roles'
@@ -35,13 +36,41 @@ export default async function AppLayout({ children }: { children: React.ReactNod
 
   const centerId = (user.app_metadata as { center_id?: string })?.center_id ?? null
 
+  // Всё, что нужно каркасу, — одной волной, а не тремя по очереди. Запросы,
+  // которые нужны не каждой роли (тариф, счётчики заявок), уходят сразу и
+  // отбрасываются ниже по роли: ответ без прав — пустой, лишний запрос
+  // дешевле лишнего последовательного круга. Без центра — только то, что
+  // решает, куда уводить.
   // Администратор платформы — роль вне memberships (0049): у него может не
   // быть ни одного центра, тогда его место — /admin, а не «создайте центр».
   // Роль читаем из БД, а не из JWT: членство могли отозвать, пока токен жив.
-  // Оба запроса независимы — параллельно, а не друг за другом.
-  const [{ data: isPlatformAdmin }, { data: role }] = await Promise.all([
+  const none = Promise.resolve({ data: null, count: null })
+  const [
+    { data: isPlatformAdmin },
+    { data: role },
+    { data: center },
+    { count: centersCount },
+    { data: limitsJson },
+    profile,
+    { count: newRequests },
+    { count: waiting },
+  ] = await Promise.all([
     supabase.rpc('is_platform_admin'),
     centerId ? getMyRole() : Promise.resolve({ data: null }),
+    getCurrentCenter(),
+    // Только свои членства: владельцу по RLS видны и чужие строки его центра,
+    // из-за чего счётчик показывал «Сменить центр» при единственном центре.
+    centerId
+      ? supabase.from('memberships').select('center_id', { count: 'exact', head: true }).eq('user_id', user.id)
+      : none,
+    // Баннер тарифа — только тем, кто может оплатить: center_limits() закрыт
+    // для parent, а специалисту «оплатите» читать не нужно (0050 Р9).
+    centerId ? supabase.rpc('center_limits') : none,
+    // Тип центра и модули (0104) — слова интерфейса и видимость клиники.
+    getCenterProfile(),
+    // Счётчик «Заявки» (0109): новые заявки и ждущие в листе ожидания.
+    centerId ? supabase.from('booking_requests').select('id', { count: 'exact', head: true }).eq('status', 'new') : none,
+    centerId ? supabase.from('waitlist_entries').select('id', { count: 'exact', head: true }).eq('status', 'waiting') : none,
   ])
 
   if (!centerId) {
@@ -64,27 +93,6 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const isAdmin = role === 'owner' || role === 'admin'
 
   const frontDeskRole = isFrontDesk(role)
-  const [{ data: center }, { count: centersCount }, { data: limitsJson }, profile, { count: newRequests }, { count: waiting }] = await Promise.all([
-    supabase.from('centers').select('name, plan, settings').eq('id', centerId).maybeSingle(),
-    // Только свои членства: владельцу по RLS видны и чужие строки его центра,
-    // из-за чего счётчик показывал «Сменить центр» при единственном центре.
-    supabase
-      .from('memberships')
-      .select('center_id', { count: 'exact', head: true })
-      .eq('user_id', user.id),
-    // Баннер тарифа — только тем, кто может оплатить: center_limits() закрыт
-    // для parent, а специалисту «оплатите» читать не нужно (0050 Р9).
-    isAdmin ? supabase.rpc('center_limits') : Promise.resolve({ data: null }),
-    // Тип центра и модули (0104) — слова интерфейса и видимость клиники.
-    getCenterProfile(),
-    // Счётчик «Заявки» (0109): новые заявки и ждущие в листе ожидания.
-    frontDeskRole
-      ? supabase.from('booking_requests').select('id', { count: 'exact', head: true }).eq('status', 'new')
-      : Promise.resolve({ count: 0 }),
-    frontDeskRole
-      ? supabase.from('waitlist_entries').select('id', { count: 'exact', head: true }).eq('status', 'waiting')
-      : Promise.resolve({ count: 0 }),
-  ])
   const limits = isAdmin ? parseCenterLimits(limitsJson) : null
   const frontDesk = frontDeskRole
   const finance = isFinance(role)

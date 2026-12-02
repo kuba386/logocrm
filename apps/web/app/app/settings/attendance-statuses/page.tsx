@@ -1,6 +1,7 @@
 import { redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
 import { getMyRole } from '@/lib/session'
+import { getCurrentCenter } from '@/lib/current-center'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -139,7 +140,7 @@ export default async function AttendanceStatusesPage() {
       .from('attendance_statuses')
       .select('id, code, name, color, deducts_lesson, pays_teacher, counts_absence, notify_parent, grants_makeup, fee_percent, is_default, sort, deleted_at')
       .order('sort'),
-    supabase.from('centers').select('settings').maybeSingle(),
+    getCurrentCenter(),
   ])
 
   // Пересчёт прошлых отметок — по умолчанию с первого числа прошлого месяца:

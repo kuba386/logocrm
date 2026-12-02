@@ -2,6 +2,7 @@ import { redirect } from 'next/navigation'
 import { formatSom } from '@logocrm/core'
 import { createClient } from '@/lib/supabase/server'
 import { getSessionUser, getMyRole } from '@/lib/session'
+import { getCurrentCenter } from '@/lib/current-center'
 import { centerTimeZone, formatInTimeZone, isoDayInZone } from '@/lib/timezone'
 import { isFinance } from '@/lib/roles'
 import { label, t } from '@/lib/messages'
@@ -41,7 +42,7 @@ export default async function TeacherRatesPage() {
 
   const centerId = (user.app_metadata as { center_id?: string })?.center_id ?? ''
   const [{ data: center }, { data: rates, error: loadError }, { data: teachers }, { data: services }] = await Promise.all([
-    supabase.from('centers').select('settings').eq('id', centerId).maybeSingle(),
+    getCurrentCenter(),
     supabase
       .from('teacher_rates')
       .select('id, teacher_id, service_id, model, value, valid_from')
