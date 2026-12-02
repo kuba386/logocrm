@@ -557,6 +557,8 @@ select set_eq(
     ('decline_booking_phone(uuid,text)'),
     -- 0112: оплата специалисту по статусу — к прошлым отметкам.
     ('apply_status_pay_to_marks(uuid,date,boolean)'),
+    -- 0114: абонемент ребёнка для student_balance одним проходом.
+    ('student_balance_picks()'),
     -- 0103: метка панели отметки с учётом услуги занятия.
     ('lesson_attendance_balances(uuid)')
   $$,
