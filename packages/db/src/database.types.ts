@@ -7906,6 +7906,16 @@ export type Database = {
           subscription_id: string
         }[]
       }
+      student_balance_picks: {
+        Args: never
+        Returns: {
+          ends_at: string
+          lessons_left: number
+          state: string
+          student_id: string
+          subscription_id: string
+        }[]
+      }
       student_conclusions: {
         Args: never
         Returns: {
