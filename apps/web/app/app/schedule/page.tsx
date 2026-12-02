@@ -5,7 +5,7 @@ import { getSessionUser, getMyRole } from '@/lib/session'
 import { Card, CardContent, CardDescription, CardHeader } from '@/components/ui/card'
 import { PageHeader } from '@/components/ui/page-header'
 import { PeriodNav } from '@/components/ui/period-nav'
-import { centerTimeZone, addDays, isoDayInZone, startOfWeek, formatInTimeZone } from '@/lib/timezone'
+import { DEFAULT_TIME_ZONE, centerTimeZone, addDays, isoDayInZone, startOfWeek, formatInTimeZone } from '@/lib/timezone'
 import { WEEKDAY_LABELS } from '@/lib/schedule'
 import { CreateLessonDialog } from './create-dialog'
 import { WeekGrid, type DayColumn } from './week-grid'
@@ -41,49 +41,61 @@ export default async function SchedulePage({
   if (role === 'finance') redirect('/app')
 
   const centerId = (user.app_metadata as { center_id?: string })?.center_id ?? null
-  const { data: center } = await supabase
-    .from('centers')
-    .select('settings')
-    .eq('id', centerId ?? '')
-    .maybeSingle()
-
-  const timeZone = centerTimeZone(center?.settings)
   const canManage = role === 'owner' || role === 'admin'
 
+  // Занятия недели — одним запросом на диапазон, с подтверждениями из бота
+  // внутри (правило «список за период — один запрос»).
+  const loadLessons = (from: string) =>
+    supabase
+      .from('lessons')
+      .select(
+        'id, starts_at, ends_at, status, notes, series_id, teacher_id, substitute_teacher_id, room_id, student_id, group_id, lesson_confirmations(lesson_id)',
+      )
+      .is('deleted_at', null)
+      .gte('starts_at', `${from}T00:00:00Z`)
+      .lt('starts_at', `${addDays(from, 7)}T00:00:00Z`)
+      .order('starts_at')
+
+  // Неделю без ?week= считаем по поясу по умолчанию, не дожидаясь центра:
+  // все запросы страницы уходят одной волной, а не шестью по очереди.
+  // Пояс центра отличается — перечитываем занятия (редко).
+  const guessedWeek = startOfWeek(params.week ?? isoDayInZone(new Date(), DEFAULT_TIME_ZONE))
+
+  const [
+    { data: center },
+    lessonsGuess,
+    { data: teachers },
+    { data: rooms },
+    { data: services },
+    { data: students },
+    { data: groups },
+    { data: myTeacherId },
+    savedFilters,
+  ] = await Promise.all([
+    supabase.from('centers').select('settings').eq('id', centerId ?? '').maybeSingle(),
+    loadLessons(guessedWeek),
+    supabase.from('teachers').select('id, full_name').is('deleted_at', null).eq('is_active', true).order('full_name'),
+    supabase.from('rooms').select('id, name').is('deleted_at', null).eq('is_active', true).order('name'),
+    supabase.from('services').select('id, name, duration_min, kind').is('deleted_at', null).eq('is_active', true).order('name'),
+    // Ученики и группы нужны всем ролям — из них собирается заголовок
+    // карточки. Раньше запрос шёл только для owner/admin, и специалист
+    // видел «11:00 Занятие» без имени ребёнка. Границы держит RLS:
+    // students_teacher_read_own отдаёт специалисту только его учеников,
+    // students_parent_read_own — родителю только его детей.
+    supabase.from('students').select('id, full_name').is('deleted_at', null).order('full_name'),
+    supabase.from('groups').select('id, name').is('deleted_at', null).eq('is_active', true).order('name'),
+    supabase.rpc('my_teacher_id'),
+    loadSavedFilters(supabase, 'schedule'),
+  ])
+
+  const timeZone = centerTimeZone(center?.settings)
   const weekStart = startOfWeek(params.week ?? isoDayInZone(new Date(), timeZone))
-  const weekEnd = addDays(weekStart, 7)
-
-  // Одним запросом на диапазон, а не семью по дням.
-  const { data: rows } = await supabase
-    .from('lessons')
-    .select(
-      'id, starts_at, ends_at, status, notes, series_id, teacher_id, substitute_teacher_id, room_id, student_id, group_id',
-    )
-    .is('deleted_at', null)
-    .gte('starts_at', `${weekStart}T00:00:00Z`)
-    .lt('starts_at', `${weekEnd}T00:00:00Z`)
-    .order('starts_at')
-
-  const [{ data: teachers }, { data: rooms }, { data: services }, { data: students }, { data: groups }] =
-    await Promise.all([
-      supabase.from('teachers').select('id, full_name').is('deleted_at', null).eq('is_active', true).order('full_name'),
-      supabase.from('rooms').select('id, name').is('deleted_at', null).eq('is_active', true).order('name'),
-      supabase.from('services').select('id, name, duration_min, kind').is('deleted_at', null).eq('is_active', true).order('name'),
-      // Ученики и группы нужны всем ролям — из них собирается заголовок
-      // карточки. Раньше запрос шёл только для owner/admin, и специалист
-      // видел «11:00 Занятие» без имени ребёнка. Границы держит RLS:
-      // students_teacher_read_own отдаёт специалисту только его учеников,
-      // students_parent_read_own — родителю только его детей.
-      supabase.from('students').select('id, full_name').is('deleted_at', null).order('full_name'),
-      supabase.from('groups').select('id, name').is('deleted_at', null).eq('is_active', true).order('name'),
-    ])
+  const { data: rows } = weekStart === guessedWeek ? lessonsGuess : await loadLessons(weekStart)
 
   const teacherNames = new Map((teachers ?? []).map((t) => [t.id, t.full_name]))
   const roomNames = new Map((rooms ?? []).map((r) => [r.id, r.name]))
   const studentNames = new Map((students ?? []).map((s) => [s.id, s.full_name]))
   const groupNames = new Map((groups ?? []).map((g) => [g.id, g.name]))
-
-  const { data: myTeacherId } = await supabase.rpc('my_teacher_id')
 
   const filtered = (rows ?? []).filter((row) => {
     if (params.teacher && row.teacher_id !== params.teacher && row.substitute_teacher_id !== params.teacher) {
@@ -94,18 +106,6 @@ export default async function SchedulePage({
     if (params.room && row.room_id !== params.room) return false
     return true
   })
-
-  // Подтверждения прихода из бота — одним запросом на весь диапазон, не по
-  // занятию: правило «список за период — один запрос» (CLAUDE.md).
-  const lessonIds = filtered.map((row) => row.id)
-  const { data: confirmations } = lessonIds.length
-    ? await supabase.from('lesson_confirmations').select('lesson_id').in('lesson_id', lessonIds)
-    : { data: [] as { lesson_id: string }[] }
-
-  const confirmedCounts = new Map<string, number>()
-  for (const row of confirmations ?? []) {
-    confirmedCounts.set(row.lesson_id, (confirmedCounts.get(row.lesson_id) ?? 0) + 1)
-  }
 
   const lessons: LessonView[] = filtered.map((row) => {
     const effectiveTeacher = row.substitute_teacher_id ?? row.teacher_id
@@ -127,7 +127,7 @@ export default async function SchedulePage({
       seriesId: row.series_id,
       notes: row.notes,
       isMine: Boolean(myTeacherId) && effectiveTeacher === myTeacherId,
-      confirmedCount: confirmedCounts.get(row.id) ?? 0,
+      confirmedCount: row.lesson_confirmations?.length ?? 0,
     }
   })
 
@@ -149,7 +149,6 @@ export default async function SchedulePage({
   const currentFilter = pickSavedFilterParams('schedule', params)
   const weekHref = (week: string) =>
     `/app/schedule?${new URLSearchParams({ week, ...currentFilter }).toString()}`
-  const savedFilters = await loadSavedFilters(supabase, 'schedule')
   const weekLabel =
     formatInTimeZone(`${weekStart}T12:00:00Z`, timeZone, { day: 'numeric', month: 'short' }) +
     ' – ' +
