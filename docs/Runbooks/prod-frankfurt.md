@@ -50,6 +50,17 @@ Micro, Postgres 17.12, пулер `aws-1-eu-central-1.pooler.supabase.com`. Кл
    Providers. Открыть два окна рядом и переписать поле в поле.
    *Успех:* помощник сверяет через MCP то, что видно из базы; остальное —
    глазами.
+   **Сделано 4.12.2026 (помощник, в Chrome):** Site URL и Redirect URL
+   (`https://logocrm-prod.vercel.app`); свои шаблоны «Confirm sign up» и
+   «Magic link or OTP» (русские, с кодом `{{ .Token }}`) — сверены после
+   перезагрузки; Email: secure password change, текущий пароль при смене,
+   минимум 8 символов — как на старом, плюс **Prevent use of leaked
+   passwords** (на Pro доступно, ADR-010 ждал этого). MFA, сессии,
+   регистрация, подтверждение почты, длина кода (8) — совпадали.
+   **Осталось владельцу** (нужны секреты): Emails → SMTP Settings (Gmail, тот
+   же отправитель и пароль приложения) — после него лимит писем в Rate
+   Limits поднять с 2 до 60; Attack Protection → капча, тот же провайдер и
+   секрет, что на старом проекте (там включена).
 4. **Помощник — PR 1:** `deploy-prod.yml` (`EXPECTED_REF`, `POOLER_HOST` —
    хост пулера из Connect нового проекта), ADR-010, `docs/Process.md`.
    Вливать только в день переключения, после шага 2.3: до этого Deploy
