@@ -32,6 +32,7 @@
 | [docs/Decisions/ADR-010](docs/Decisions/ADR-010-production-checklist.md) | Чек-лист prod-контура (этап 8b) |
 | [docs/Decisions/ADR-011](docs/Decisions/ADR-011-center-readonly.md) | Только чтение при истёкшей подписке — триггер, не гейт в функциях |
 | [docs/OBSERVABILITY_SETUP.md](docs/OBSERVABILITY_SETUP.md) | Чек-лист наблюдаемости и лимитов расходов: Sentry, `/api/health` + UptimeRobot, n8n `alerts` в Telegram, Spend Cap Supabase/Vercel. Сверен с репозиторием; эндпоинт уже в коде, остальное — тумблеры и ключи, руками владельца (стадия Prod этапа 8) |
+| [docs/Runbooks/prod-frankfurt.md](docs/Runbooks/prod-frankfurt.md) | План переезда prod-базы и функций во Франкфурт вместе с Supabase Pro: подготовка, переключение ночью, откат |
 
 ## Дизайн
 
