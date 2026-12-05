@@ -385,6 +385,8 @@
 }
 
 .planCurrency {
+  display: block;
+  margin-top: 4px;
   font-family: var(--font-text);
   font-weight: 400;
   font-size: 1rem;
@@ -396,6 +398,261 @@
   margin: 8px 0 20px;
   color: var(--graphite);
   font-size: 0.9375rem;
+}
+
+/* Тарифы: переключатель срока, карточки, условия */
+
+.periods {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 32px;
+  padding: 4px;
+  border: 1px solid var(--rule);
+  border-radius: 10px;
+  background: var(--sheet);
+}
+
+.period,
+.periodActive {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.9375rem;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.periodActive {
+  background: var(--ink);
+  color: #fff;
+}
+
+.period:focus-visible,
+.periodActive:focus-visible {
+  outline: 2px solid var(--teal);
+  outline-offset: 2px;
+}
+
+.periodBadge {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--teal);
+}
+
+.periodActive .periodBadge {
+  color: #8fe3d6;
+}
+
+.plan,
+.planPopular {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  padding: 28px 24px 24px;
+  border: 1px solid var(--rule);
+  border-radius: 14px;
+  background: var(--sheet);
+}
+
+.planPopular {
+  border: 2px solid var(--teal);
+  box-shadow: 0 18px 40px -28px rgba(15, 116, 104, 0.55);
+}
+
+.planFlag {
+  position: absolute;
+  top: -12px;
+  left: 24px;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: var(--teal);
+  color: #fff;
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.planTagline {
+  margin: -6px 0 16px;
+  color: var(--graphite);
+  font-size: 0.9375rem;
+}
+
+.planPriceText {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 1.75rem;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+  margin: 0;
+  padding-bottom: 4px;
+}
+
+.planSave {
+  color: var(--teal);
+  font-weight: 600;
+}
+
+.planBonus {
+  margin: 0 0 16px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--paper);
+  font-size: 0.875rem;
+  color: var(--ink);
+}
+
+.planLimits {
+  list-style: none;
+  margin: 0 0 16px;
+  padding: 0;
+  font-weight: 600;
+  font-size: 0.9375rem;
+}
+
+.planLimits li + li {
+  margin-top: 4px;
+}
+
+.plan .ruledList,
+.planPopular .ruledList {
+  flex: 1;
+  font-size: 0.9375rem;
+}
+
+.planButton,
+.planButtonGhost {
+  display: inline-flex;
+  justify-content: center;
+  margin-top: 20px;
+  padding: 12px 16px;
+  border-radius: 8px;
+  font-weight: 500;
+  text-decoration: none;
+  transition: background-color 120ms ease;
+}
+
+.planButton {
+  background: var(--teal);
+  color: #fff;
+}
+
+.planButton:hover {
+  background: var(--teal-deep);
+}
+
+.planButtonGhost {
+  border: 1px solid var(--teal);
+  color: var(--teal);
+}
+
+.planButtonGhost:hover {
+  background: rgba(15, 116, 104, 0.08);
+}
+
+.terms {
+  list-style: none;
+  margin: 40px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 12px;
+  max-width: 80ch;
+  color: var(--graphite);
+  font-size: 0.9375rem;
+}
+
+.terms strong {
+  color: var(--ink);
+}
+
+/* Сколько это стоит */
+
+.cost {
+  display: grid;
+  gap: 24px;
+  margin-top: 40px;
+}
+
+.costColumn,
+.costColumnOurs {
+  padding: 24px;
+  border: 1px solid var(--rule);
+  border-radius: 14px;
+  background: var(--sheet);
+}
+
+.costColumnOurs {
+  border: 2px solid var(--teal);
+}
+
+.costTitle {
+  font-family: var(--font-display);
+  font-weight: 500;
+  font-size: 1.125rem;
+  margin: 0 0 12px;
+}
+
+.costList {
+  margin: 0;
+}
+
+.costRow,
+.costTotal {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding-block: 10px;
+  border-bottom: 1px solid var(--rule);
+  font-size: 0.9375rem;
+}
+
+.costRow dt,
+.costTotal dt {
+  color: var(--graphite);
+}
+
+.costRow dd,
+.costTotal dd {
+  margin: 0;
+  white-space: nowrap;
+  font-weight: 500;
+}
+
+.costTotal {
+  border-bottom: 0;
+  padding-top: 14px;
+}
+
+.costTotal dt {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.costTotal dd {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 1.25rem;
+}
+
+.costSaving {
+  margin: 24px 0 0;
+  font-size: 1.1875rem;
+}
+
+.costSaving strong {
+  color: var(--teal);
+}
+
+.costFootnote {
+  margin: 8px 0 0;
+  color: var(--graphite);
+  font-size: 0.8125rem;
 }
 
 /* Финал */
@@ -433,7 +690,18 @@
 
 @media (min-width: 760px) {
   .plans {
-    grid-template-columns: repeat(3, 1fr);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .cost {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+@media (min-width: 1080px) {
+  .plans {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 24px 16px;
   }
 }
 

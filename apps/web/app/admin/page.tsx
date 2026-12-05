@@ -81,7 +81,8 @@ export default async function AdminPage() {
     supabase.rpc('platform_summary'),
     supabase.rpc('platform_centers'),
     supabase.rpc('platform_open_payments'),
-    supabase.from('plans').select('code, name, price_tiyin').eq('is_public', true).order('sort'),
+    // 0116: платформа назначает и скрытые тарифы (продление прежних клиентов, сеть).
+    supabase.from('plans').select('code, name, price_tiyin').neq('code', 'trial').order('sort'),
     supabase
       .from('platform_payments')
       .select('id, center_id, plan, months, amount_tiyin, confirmed_at, receipt_received')

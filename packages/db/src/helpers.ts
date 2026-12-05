@@ -12,7 +12,7 @@ export type StudentRow = Tables<'students'>
 export type Role = 'owner' | 'admin' | 'teacher' | 'parent'
 
 /** Тарифные планы. */
-export type Plan = 'trial' | 'solo' | 'studio' | 'ai'
+export type Plan = 'trial' | 'solo' | 'studio' | 'center' | 'base' | 'pro' | 'ai'
 
 /** Статусы ученика. 'lead' снят в 0055 — этот статус его никогда не ставил, понятие «лид» несёт students.funnel_stage. */
 export type StudentStatus = 'active' | 'paused' | 'archived'
