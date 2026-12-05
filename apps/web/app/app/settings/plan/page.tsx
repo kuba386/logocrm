@@ -69,7 +69,8 @@ export default async function PlanPage() {
     { data: todayStr },
   ] = await Promise.all([
     supabase.rpc('center_limits'),
-    supabase.from('plans').select('code, name, price_tiyin, limits, sort').eq('is_public', true).order('sort'),
+    // 0116 Р3: скрытый тариф виден только центру, который на нём, — для продления.
+    supabase.from('plans').select('code, name, price_tiyin, limits, sort, is_public').order('sort'),
     supabase.from('centers').select('settings, slug').eq('id', centerId ?? '').maybeSingle(),
     supabase
       .from('platform_payments')
@@ -95,7 +96,7 @@ export default async function PlanPage() {
   const timeZone = centerTimeZone(center?.settings)
   const date = (iso: string) => formatInTimeZone(iso, timeZone, { day: '2-digit', month: '2-digit', year: 'numeric' })
 
-  const planRows = (plans ?? []).map((p) => {
+  const planRows = (plans ?? []).filter((p) => p.is_public || p.code === limits?.plan).map((p) => {
     const l = (p.limits ?? {}) as Record<string, unknown>
     const n = (v: unknown) => (typeof v === 'number' ? v : -1)
     return {

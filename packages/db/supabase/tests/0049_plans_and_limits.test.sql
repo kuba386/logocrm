@@ -58,7 +58,7 @@ $$;
 
 -- 1. Справочник --------------------------------------------------------------------------------------
 
-select is((select count(*)::int from public.plans), 4, 'Четыре тарифа: trial, solo, studio, center');
+select is((select count(*)::int from public.plans), 7, 'Семь тарифов: trial, solo, studio, center и base, pro, ai (0116)');
 select is((select price_tiyin from public.plans where code = 'solo'), 99000, 'Solo — 990 сом');
 select is((select (limits ->> 'teachers')::int from public.plans where code = 'center'), -1, 'Center — специалисты без ограничения (-1, не null)');
 
@@ -66,7 +66,7 @@ select is((select (limits ->> 'teachers')::int from public.plans where code = 'c
 -- тарифа (42501), и до FK дело не дойдёт.
 select public.tests_claims('a0490000-0000-0000-0000-000000000002', null, 'platform-0049@test.kg');
 select throws_ok(
-  $q$ update public.centers set plan = 'ai' where id = 'a0490000-0000-0000-0000-0000000000c1' $q$,
+  $q$ update public.centers set plan = 'no_such_plan' where id = 'a0490000-0000-0000-0000-0000000000c1' $q$,
   '23503', null,
   'Несуществующий код тарифа отбивает FK — литерального check больше нет');
 select public.tests_claims(null, null);
