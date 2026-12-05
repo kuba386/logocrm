@@ -69,11 +69,12 @@ jobs:
       - name: Собрать привязку к прод-проекту
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
-          # Прод-проект `logocrm-prod`, регион ap-south-1 (ADR-010 п.1,
-          # решение владельца 24.09.2026 — не Frankfurt: для Бишкека ближе,
-          # staging там же). Меняется только PR-ом в этот файл.
-          EXPECTED_REF: vlsnfuhmozkywbovkazc
-          POOLER_HOST: aws-0-ap-south-1.pooler.supabase.com
+          # Прод-проект `logocrm-prod-eu`, регион eu-central-1 (Франкфурт) —
+          # переезд 2026-12 (docs/Runbooks/prod-frankfurt.md, ADR-010 п.1).
+          # До переезда — `logocrm-prod` vlsnfuhmozkywbovkazc в ap-south-1.
+          # Меняется только PR-ом в этот файл.
+          EXPECTED_REF: riadzfqcusxnlysvroge
+          POOLER_HOST: aws-1-eu-central-1.pooler.supabase.com
         run: |
           set -u
 

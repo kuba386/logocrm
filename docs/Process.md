@@ -12,16 +12,20 @@
 
 | Что | Staging | Prod |
 |---|---|---|
-| Supabase | `logocrm`, ref `hiwstqrnxrlfuanvfggq` | `logocrm-prod`, ref `vlsnfuhmozkywbovkazc` |
+| Supabase | `logocrm`, ref `hiwstqrnxrlfuanvfggq` (организация `logocrm-staging`, Free) | `logocrm-prod-eu`, ref `riadzfqcusxnlysvroge` (`kuba386's Org`, Pro) |
 | Веб (Vercel) | проект `logocrm-web` | проект `logocrm-prod`, https://logocrm-prod.vercel.app |
 | Миграции | сами после зелёного CI на `main` (`deploy-staging.yml`) | вручную: Actions → **Deploy production** → ветка `main`, подтверждение `DEPLOY PRODUCTION`, одобрение окружения |
 | Telegram-бот | **нет своего** | Railway, проект `renewed-nourishment`, сервис `logocrm` |
 | n8n (доставка уведомлений) | — | Railway, проект `dependable-alignment` |
 
-- Обе базы Supabase — в `ap-south-1` (Мумбаи), поэтому серверный код сайта
-  выполняется в Vercel `bom1` (`apps/web/vercel.json`). По умолчанию Vercel
-  берёт `iad1` (США): каждый из 6–8 последовательных запросов страницы к базе
-  стоил ~200 мс.
+- **Регион функций Vercel — рядом с базой, в настройках каждого проекта**
+  (Settings → Functions → Function Region), не в `vercel.json`: файл общий
+  для обоих проектов. Prod-база во Франкфурте (`eu-central-1`) →
+  `logocrm-prod` = `fra1`; staging-база в Мумбаи (`ap-south-1`) →
+  `logocrm-web` = `bom1`. По умолчанию Vercel берёт `iad1` (США): каждый из
+  6–8 последовательных запросов страницы к базе стоил ~200 мс. Запрос из
+  Бишкека входит в Vercel во Франкфурте — поэтому prod переехал туда
+  (`docs/Runbooks/prod-frankfurt.md`).
 - Бот смотрит в **prod**-базу. Ссылки бота, выданные на staging, не работают —
   сквозную проверку Telegram можно сделать только на проде.
 - Docker на машине разработки нет (macOS 13): локально не работают `supabase

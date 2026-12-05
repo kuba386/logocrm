@@ -35,6 +35,12 @@ ADR-004. Пункты, которые уже можно закрыть в код
 
 ### 1. Supabase — новый проект
 
+- [x] **Переезд во Франкфурт (декабрь 2026).** Prod — `logocrm-prod-eu`,
+      ref `riadzfqcusxnlysvroge`, `eu-central-1`, Pro, Micro; пулер
+      `aws-1-eu-central-1.pooler.supabase.com`. Решение ниже «оставить
+      `ap-south-1`» пересмотрено замером 3.12.2026: запрос из Бишкека
+      входит в Vercel во Франкфурте (`fra1::bom1`), путь в Мумбаи и обратно
+      стоил ~0,3 с на переход. Порядок — `docs/Runbooks/prod-frankfurt.md`.
 - [x] Создать проект `logocrm-prod` — **создан владельцем 24.09.2026**,
       ref `vlsnfuhmozkywbovkazc`, регион **`ap-south-1` (Мумбаи)**, Postgres
       17. Планировался Frankfurt (`eu-central-1`); регион после создания не
