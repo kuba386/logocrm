@@ -352,7 +352,7 @@ select set_eq(
   $$ values ('a0510000-0000-0000-0000-000000000004:telegram') $$,
   'Заявка уходит только платформе в telegram — owner центра с Telegram в списке нет');
 select ok(
-  (select m.message like '%Центр 0051 просрочен%' and m.message like '%Studio%' and m.message like '%Mbank%'
+  (select m.message like '%Центр 0051 просрочен%' and m.message like '%Расширенный%' and m.message like '%Mbank%'
       and m.message like '%' || (select p.id::text from public.platform_payments p where p.center_id = 'a0510000-0000-0000-0000-0000000000c1' and p.withdrawn_at is not null) || '%'
       and m.subject_id is null
      from public.event_messages((select min(id) from public.events where type = 'platform.payment_submitted' and center_id = 'a0510000-0000-0000-0000-0000000000c1')) m),
