@@ -25,8 +25,17 @@ NEW_HOST=aws-1-eu-central-1.pooler.supabase.com
 [ -x "$PG/pg_dump" ] || { echo "Нет $PG/pg_dump: brew install libpq"; exit 1; }
 [ -d packages/db/supabase/migrations ] || { echo "Запускайте из корня репозитория"; exit 1; }
 
-read -rsp "Пароль базы СТАРОГО prod (logocrm-prod, Мумбаи): " OLD_PW; echo
-read -rsp "Пароль базы НОВОГО prod (logocrm-prod-eu, Франкфурт): " NEW_PW; echo
+ask() {
+  local v=""
+  while [ -z "$v" ]; do
+    read -rsp "$1" v; echo >&2
+    [ -n "$v" ] || echo "Пустой пароль — введите ещё раз (вставка: Cmd+V, затем Enter)." >&2
+  done
+  printf '%s' "$v"
+}
+OLD_PW=$(ask "Пароль базы СТАРОГО prod (logocrm-prod, Мумбаи): ")
+NEW_PW=$(ask "Пароль базы НОВОГО prod (logocrm-prod-eu, Франкфурт): ")
+echo "Пароли получены: ${#OLD_PW} и ${#NEW_PW} символов."
 
 enc() { python3 -c 'import sys,urllib.parse;print(urllib.parse.quote(sys.argv[1],safe=""))' "$1"; }
 OLD_URL="postgresql://postgres.$OLD_REF:$(enc "$OLD_PW")@$OLD_HOST:5432/postgres?sslmode=require"
@@ -38,15 +47,17 @@ TMP=$(mktemp -d)
 trap 'rm -rf "$TMP"' EXIT
 
 echo "== 1/4 Проверка подключения"
-"$PG/psql" "$OLD_URL" -Atqc "select 'старый: ' || current_setting('server_version')"
-"$PG/psql" "$NEW_URL" -Atqc "select 'новый: '  || current_setting('server_version')"
+"$PG/psql" "$OLD_URL" -w -Atqc "select 'старый: ' || current_setting('server_version')" \
+  || { echo "Старый проект не принял пароль. Сбросьте его: Database → Settings старого проекта."; exit 1; }
+"$PG/psql" "$NEW_URL" -w -Atqc "select 'новый: '  || current_setting('server_version')" \
+  || { echo "Новый проект не принял пароль. Сбросьте его: Database → Settings нового проекта."; exit 1; }
 
 echo "== 2/4 Схема нового проекта — миграции"
 (cd packages/db && npx supabase db push --db-url "$NEW_URL" --include-all --yes)
 
 echo "== 3/4 Дамп данных старого проекта"
-"$PG/pg_dump" "$OLD_URL" --data-only --no-owner --no-privileges --schema=public -f "$TMP/public.sql"
-"$PG/pg_dump" "$OLD_URL" --data-only --no-owner --no-privileges \
+"$PG/pg_dump" "$OLD_URL" -w --data-only --no-owner --no-privileges --schema=public -f "$TMP/public.sql"
+"$PG/pg_dump" "$OLD_URL" -w --data-only --no-owner --no-privileges \
   --table=auth.users --table=auth.identities -f "$TMP/auth.sql"
 echo "дамп: $(du -sh "$TMP" | cut -f1)"
 
@@ -66,6 +77,6 @@ delete from auth.users;
 \i auth.sql
 \i public.sql
 SQL
-(cd "$TMP" && "$PG/psql" "$NEW_URL" -q -v ON_ERROR_STOP=1 --single-transaction -f load.sql >/dev/null)
+(cd "$TMP" && "$PG/psql" "$NEW_URL" -w -q -v ON_ERROR_STOP=1 --single-transaction -f load.sql >/dev/null)
 
 echo "Готово. Напишите помощнику «перенёс» — он сверит обе базы."
