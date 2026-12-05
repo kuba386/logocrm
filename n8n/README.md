@@ -8,10 +8,13 @@ n8n — единственный отправитель сообщений. Ба
 
 ```
 POST {SUPABASE_URL}/rest/v1/rpc/{функция}
-apikey: {JWT роли bot_worker}
-Authorization: Bearer {тот же JWT}
+apikey: {publishable key проекта, sb_publishable_…}
+Authorization: Bearer {JWT роли bot_worker}
 Content-Type: application/json
 ```
+
+В `apikey` — только штатный ключ проекта: шлюз prod-проекта во Франкфурте
+отвечает 401 на JWT в этом заголовке (проверено 5.12.2026).
 
 **Ключ — роли `bot_worker`, не `service_role`.** У второго остаются все
 таблицы (`0024` снимал гранты только у `public`/`anon`/`authenticated`), и

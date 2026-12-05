@@ -92,7 +92,12 @@ Micro, Postgres 17.12, пулер `aws-1-eu-central-1.pooler.supabase.com`. Кл
    secret и publishable key нового проекта (ввод не виден), выпустит оба
    токена в `~/.logocrm-eu-tokens` (доступ только владельцу) и проверит их
    функциями на чтение. На экран — только HTTP-коды.
-   *Успех:* три строки `200`, контрольная — `401`.
+   *Успех:* «запись» — `200`; «бот» — `400` «Событие не найдено» (токен
+   принят, события 0 нет); контрольная — `401`.
+   **Сделано 5.12.2026:** ровно так — новый проект принимает самоподписанные
+   HS256-токены, риск снят. Строка «n8n» дала `401`: шлюз нового проекта не
+   берёт JWT в заголовке `apikey` (старый брал). Поэтому в n8n `apikey`
+   меняется на publishable key (часть 2, шаг 7), как уже сделано у бота.
 
 ## Часть 2. Переключение — ночью, ~1 час
 
@@ -117,8 +122,9 @@ Micro, Postgres 17.12, пулер `aws-1-eu-central-1.pooler.supabase.com`. Кл
    `SUPABASE_BOOKING_JWT` — значения нового проекта. Redeploy.
 7. **Railway бот:** `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`,
    `SUPABASE_BOT_JWT` — новые; запустить. **n8n:** в учётных данных
-   HTTP-запросов — новый URL и новый JWT `bot_worker`; включить `poll`,
-   `schedule`, `watchdog`.
+   HTTP-запросов — новый URL; заголовок `apikey` — **publishable key** нового
+   проекта (не JWT: новый шлюз отвечает 401), `Authorization: Bearer` — новый
+   JWT `bot_worker`; включить `poll`, `schedule`, `watchdog`.
 8. **GitHub** → Settings → Environments → `production`: если там есть
    секреты, привязанные к проекту, — обновить. `SUPABASE_ACCESS_TOKEN` —
    токен аккаунта, остаётся.

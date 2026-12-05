@@ -66,9 +66,9 @@ call() { # $1 apikey, $2 bearer, $3 функция, $4 json
       -X POST "$URL/rest/v1/rpc/$3" -d "$4"
 }
 
-echo "== Проверка (ожидается 200; 401 — проект токен не принял)"
+echo "== Проверка (запись 200, бот 400 «Событие не найдено» = токен принят; 401 — не принят)"
 echo "бот  (apikey = publishable, как у бота):  $(call "$PUB" "$BOT" event_messages '{"p_event_id":0}')"
-echo "n8n  (apikey = тот же JWT, как в n8n):    $(call "$BOT" "$BOT" event_messages '{"p_event_id":0}')"
+echo "старый способ n8n (apikey = JWT), ждём 401: $(call "$BOT" "$BOT" event_messages '{"p_event_id":0}')"
 echo "запись (public_booking):                 $(call "$PUB" "$BOOK" booking_center_info '{"p_slug":"__nonexistent__"}')"
 echo "контроль: случайная подпись (ждём 401):  $(call "$PUB" "${BOT%.*}.AAAA" event_messages '{"p_event_id":0}')"
 echo "Напишите помощнику коды из четырёх строк выше."
