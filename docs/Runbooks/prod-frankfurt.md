@@ -162,3 +162,24 @@ Railway на старые значения и revert PR 1 и PR 2. Данные,
   доступны для скачивания. Удаление — не раньше 13.12.2026. MCP Supabase
   проекты организации `logocrm-staging` не видит — статус смотреть в дашборде.
 - Помощник: `docs/Process.md` (таблица окружений), ADR-010, память.
+- **Отзыв засвеченных сервисных JWT — сделан 6.12.2026.** Оба токена
+  (`bot_worker`, `public_booking`) попали в логи Vercel, а подписаны были
+  legacy-секретом — отозвать их можно только вместе с ним. Порядок:
+  1. JWT Keys → Create Standby Key → HS256 → **галочка «Import an existing
+     secret»** (без неё Supabase генерирует свой секрет и не показывает его —
+     так ушла первая попытка), «Base64 encoded» не ставить. Секрет —
+     `(umask 077; openssl rand -base64 48 | tr -d '\n' > ~/.logocrm-hs256-secret)`,
+     в поле — `pbcopy < ~/.logocrm-hs256-secret`.
+  2. Rotate keys → 5 мин → у ECC «Move to standby» → 5 мин → Rotate keys.
+     Итог: ECC — текущий, свой HS256 — в «Previously used» (ему доверяют).
+  3. `SECRET_FILE=~/.logocrm-hs256-secret bash docs/Runbooks/prod-frankfurt-jwt.sh`
+     — спросит Key ID своего ключа и publishable key (46 символов; вставка
+     дважды даёт 92 и сплошные 401). Скрипт сам подбирает вариант подписи.
+  4. Vercel `SUPABASE_BOOKING_JWT` → новый токен, Redeploy. Проверка — в
+     edge-логах у запросов `public_booking` появился `key_id` нового ключа.
+  5. API Keys → Legacy → Disable JWT-based API keys; JWT Keys → legacy
+     (`ac1d1ee2…`) → Revoke.
+  Сейчас: текущий ECC `f1c29f82…`, сервисные токены — HS256 `bd7c71d4…`,
+  legacy `ac1d1ee2…` и ошибочный `44d40822…` (его секрет попал в чат) —
+  Revoked; legacy `anon`/`service_role` выключены. Бот и n8n при включении
+  берут `SUPABASE_BOT_JWT` из `~/.logocrm-eu-tokens` (новый).
