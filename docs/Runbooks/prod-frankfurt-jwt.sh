@@ -30,17 +30,21 @@ ask() {
   done
   printf '%s' "$v"
 }
-SECRET=$(ask "Legacy JWT secret нового проекта: ")
+SECRET=$(ask "Общий секрет HS256 нового проекта (legacy или свой из JWT Keys): ")
+# kid — для своего ключа из JWT Keys (Key ID на странице ключа); для legacy — пусто.
+read -rp "Key ID (kid) своего ключа, для legacy — Enter: " KID
 PUB=$(ask "Publishable key нового проекта (sb_publishable_…): ")
 echo "Получено: секрет ${#SECRET} символов, ключ ${#PUB} символов."
 
 # HS256 без сторонних пакетов: секрет — через переменную окружения, не аргумент.
 mint() {
-  JWT_SECRET="$SECRET" python3 -I - "$1" <<'PY'
+  JWT_SECRET="$SECRET" JWT_KID="$KID" python3 -I - "$1" <<'PY'
 import base64, hashlib, hmac, json, os, sys, time
 b64 = lambda b: base64.urlsafe_b64encode(b).rstrip(b"=").decode()
 now = int(time.time())
-head = b64(json.dumps({"alg": "HS256", "typ": "JWT"}, separators=(",", ":")).encode())
+hdr = {"alg": "HS256", "typ": "JWT"}
+if os.environ.get("JWT_KID"): hdr["kid"] = os.environ["JWT_KID"]
+head = b64(json.dumps(hdr, separators=(",", ":")).encode())
 body = b64(json.dumps({"iss": "supabase", "role": sys.argv[1], "iat": now,
                        "exp": now + 10 * 365 * 24 * 3600}, separators=(",", ":")).encode())
 sig = hmac.new(os.environ["JWT_SECRET"].encode(), f"{head}.{body}".encode(), hashlib.sha256).digest()
