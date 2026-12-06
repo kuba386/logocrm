@@ -11,7 +11,7 @@ import { SubmitButton } from '@/components/ui/submit-button'
 import { Textarea } from '@/components/ui/textarea'
 import { useKeepValuesOnError } from '@/lib/use-keep-values'
 import { t } from '@/lib/messages'
-import { deleteCenter, extendTrial, grantSubscription, restoreCenter, type AdminState } from './actions'
+import { deleteCenter, extendTrial, grantSubscription, restoreCenter, setCenterModule, type AdminState } from './actions'
 
 const initial: AdminState = {}
 
@@ -53,6 +53,7 @@ export function CenterActions({ center, plans }: { center: ActionCenter; plans: 
       <div className="space-y-6">
         <GrantForm center={center} plans={plans} />
         {center.isTrial ? <TrialForm center={center} /> : null}
+        <ModuleForm center={center} />
         <DeleteForm center={center} />
       </div>
     </DialogButton>
@@ -118,6 +119,56 @@ function TrialForm({ center }: { center: ActionCenter }) {
       <FormNotice message={state.notice} />
       <SubmitButton size="sm" pendingLabel={t('common', 'pending')}>
         {t('admin', 'trialSubmit')}
+      </SubmitButton>
+    </form>
+  )
+}
+
+const MODULE_OPTIONS = [
+  { code: 'booking', title: 'Онлайн-запись' },
+  { code: 'ai', title: 'ИИ-помощник' },
+  { code: 'clinic', title: 'Клиника' },
+  { code: 'academic', title: 'Учёба' },
+] as const
+
+function ModuleForm({ center }: { center: ActionCenter }) {
+  const [state, action] = useActionState(setCenterModule, initial)
+  const keep = useKeepValuesOnError(state, Boolean(state.message))
+  const id = `module-${center.id}`
+  return (
+    <form action={action} className="space-y-3 border-b border-border pb-6" {...keep}>
+      <h3 className="font-medium">{t('admin', 'moduleTitle')}</h3>
+      <p className="text-xs text-muted-foreground">{t('admin', 'moduleHint')}</p>
+      <input type="hidden" name="centerId" value={center.id} />
+      <div className="grid gap-3 sm:grid-cols-3">
+        <div className="space-y-1">
+          <Label htmlFor={`${id}-module`}>{t('admin', 'moduleField')}</Label>
+          <Select id={`${id}-module`} name="module" defaultValue="booking">
+            {MODULE_OPTIONS.map((m) => (
+              <option key={m.code} value={m.code}>
+                {m.title}
+              </option>
+            ))}
+          </Select>
+        </div>
+        <div className="space-y-1">
+          <Label htmlFor={`${id}-mode`}>{t('admin', 'moduleMode')}</Label>
+          <Select id={`${id}-mode`} name="mode" defaultValue="grant">
+            <option value="grant">{t('admin', 'moduleModeGrant')}</option>
+            <option value="block">{t('admin', 'moduleModeBlock')}</option>
+            <option value="clear">{t('admin', 'moduleModeClear')}</option>
+          </Select>
+        </div>
+        <div className="space-y-1">
+          <Label htmlFor={`${id}-until`}>{t('admin', 'moduleUntil')}</Label>
+          <Input id={`${id}-until`} name="until" type="date" />
+        </div>
+      </div>
+      <Reason id={`${id}-reason`} />
+      <FormError message={state.message} />
+      <FormNotice message={state.notice} />
+      <SubmitButton size="sm" pendingLabel={t('common', 'pending')}>
+        {t('admin', 'moduleSubmit')}
       </SubmitButton>
     </form>
   )

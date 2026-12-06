@@ -1,6 +1,7 @@
 import { redirect } from 'next/navigation'
 import { formatSom } from '@logocrm/core'
 import { createClient } from '@/lib/supabase/server'
+import { getCenterProfile } from '@/lib/center-profile'
 import { getSessionUser, getMyRole } from '@/lib/session'
 import { CopyButton } from '@/components/ui/copy-button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -67,6 +68,7 @@ export default async function PlanPage() {
     { data: payments },
     { data: deletionJson },
     { data: todayStr },
+    { data: planModules },
   ] = await Promise.all([
     supabase.rpc('center_limits'),
     // 0116 Р3: скрытый тариф виден только центру, который на нём, — для продления.
@@ -85,10 +87,14 @@ export default async function PlanPage() {
     // Даты по умолчанию для экспорта журнала — в поясе центра, не UTC
     // браузера (0056, ревью написанного SQL, находка 8).
     supabase.rpc('center_today', {}),
+    // 0117: какие продаваемые модули даёт тариф — колонка «Онлайн-запись».
+    supabase.from('plan_modules').select('plan_code, module_code'),
   ])
 
   const deletion = deletionJson as { name: string; deleted: boolean; deleted_at: string | null; by_platform?: boolean | null } | null
-  const bookingEnabled = Boolean((center?.settings as Record<string, unknown> | null)?.booking_enabled)
+  // 0117 (А-10): «опубликовано» — только если модуль «Онлайн-запись» действует.
+  const bookingModuleOn = (await getCenterProfile()).modules.has('booking')
+  const bookingEnabled = bookingModuleOn && Boolean((center?.settings as Record<string, unknown> | null)?.booking_enabled)
   const today = todayStr ?? new Date().toISOString().slice(0, 10)
   const monthAgo = new Date(new Date(`${today}T00:00:00Z`).getTime() - 30 * 86400000).toISOString().slice(0, 10)
 
@@ -106,6 +112,7 @@ export default async function PlanPage() {
       teachers: n(l.teachers),
       students: n(l.students),
       aiNotes: n(l.ai_notes_month),
+      booking: (planModules ?? []).some((m) => m.plan_code === p.code && m.module_code === 'booking'),
     }
   })
   const paidPlans = planRows.filter((p) => p.code !== 'trial')
@@ -264,6 +271,7 @@ export default async function PlanPage() {
                     <TableHead className="text-right">{t('plan', 'teachers')}</TableHead>
                     <TableHead className="text-right">{t('plan', 'students')}</TableHead>
                     <TableHead className="text-right">{t('plan', 'aiNotes')}</TableHead>
+                    <TableHead className="text-right">Онлайн-запись</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -281,6 +289,7 @@ export default async function PlanPage() {
                       <TableCell className="text-right tabular-nums">{p.teachers < 0 ? t('plan', 'unlimited') : p.teachers}</TableCell>
                       <TableCell className="text-right tabular-nums">{p.students < 0 ? t('plan', 'unlimited') : p.students}</TableCell>
                       <TableCell className="text-right tabular-nums">{p.aiNotes < 0 ? t('plan', 'unlimited') : p.aiNotes}</TableCell>
+                      <TableCell className="text-right">{p.booking ? 'Есть' : '—'}</TableCell>
                     </TableRow>
                   ))}
                 </TableBody>
@@ -341,7 +350,13 @@ export default async function PlanPage() {
               </CardDescription>
             </CardHeader>
             <CardContent>
-              <BookingToggleForm enabled={bookingEnabled} />
+              {bookingModuleOn ? (
+                <BookingToggleForm enabled={bookingEnabled} />
+              ) : (
+                <p className="text-sm text-muted-foreground">
+                  Онлайн-запись не входит в ваш тариф — выберите тариф с ней выше.
+                </p>
+              )}
             </CardContent>
           </Card>
 

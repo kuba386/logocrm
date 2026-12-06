@@ -111,16 +111,19 @@ export type Database = {
       app_modules: {
         Row: {
           code: string
+          sellable: boolean
           sort: number
           title: string
         }
         Insert: {
           code: string
+          sellable?: boolean
           sort?: number
           title: string
         }
         Update: {
           code?: string
+          sellable?: boolean
           sort?: number
           title?: string
         }
@@ -833,6 +836,42 @@ export type Database = {
           code?: string
           sort?: number
           title?: string
+        }
+        Relationships: []
+      }
+      center_module_overrides: {
+        Row: {
+          center_id: string
+          created_at: string
+          created_by: string | null
+          id: string
+          mode: string
+          module_code: string
+          revoked_at: string | null
+          revoked_by: string | null
+          until: string | null
+        }
+        Insert: {
+          center_id: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          mode: string
+          module_code: string
+          revoked_at?: string | null
+          revoked_by?: string | null
+          until?: string | null
+        }
+        Update: {
+          center_id?: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          mode?: string
+          module_code?: string
+          revoked_at?: string | null
+          revoked_by?: string | null
+          until?: string | null
         }
         Relationships: []
       }
@@ -3758,6 +3797,21 @@ export type Database = {
             referencedColumns: ["id", "center_id"]
           },
         ]
+      }
+      plan_modules: {
+        Row: {
+          module_code: string
+          plan_code: string
+        }
+        Insert: {
+          module_code: string
+          plan_code: string
+        }
+        Update: {
+          module_code?: string
+          plan_code?: string
+        }
+        Relationships: []
       }
       plans: {
         Row: {
@@ -7110,6 +7164,18 @@ export type Database = {
         }[]
       }
       module_visible: { Args: { p_code: string }; Returns: boolean }
+      module_state: {
+        Args: never
+        Returns: {
+          enabled: boolean
+          min_plan_name: string
+          module_code: string
+          sellable: boolean
+          source: string
+          title: string
+          until: string
+        }[]
+      }
       month_open_lessons_count: { Args: { p_month: string }; Returns: number }
       my_memberships: {
         Args: never
@@ -7289,6 +7355,33 @@ export type Database = {
           p_remaining_days: number
         }
         Returns: number
+      }
+      platform_center_modules: {
+        Args: { p_center_id: string }
+        Returns: {
+          enabled: boolean
+          in_plan: boolean
+          module_code: string
+          override_expired: boolean
+          override_mode: string
+          override_until: string
+          sellable: boolean
+          title: string
+        }[]
+      }
+      platform_clear_module_override: {
+        Args: { p_center_id: string; p_module: string; p_reason: string }
+        Returns: undefined
+      }
+      platform_set_module_override: {
+        Args: {
+          p_center_id: string
+          p_mode: string
+          p_module: string
+          p_reason: string
+          p_until?: string
+        }
+        Returns: undefined
       }
       platform_center_actions_recent: {
         Args: { p_limit?: number }

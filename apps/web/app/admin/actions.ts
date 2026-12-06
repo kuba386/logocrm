@@ -190,3 +190,32 @@ export async function restoreCenter(_prev: AdminState, formData: FormData): Prom
   revalidatePath('/admin')
   return { notice: t('admin', 'restoreDone') }
 }
+
+/**
+ * Модуль центра вручную (0117): подключить продаваемый модуль сверх тарифа,
+ * закрыть любой или снять решение. Права, срок и причину проверяет база.
+ */
+export async function setCenterModule(_prev: AdminState, formData: FormData): Promise<AdminState> {
+  const supabase = await createClient()
+  const centerId = String(formData.get('centerId') ?? '')
+  const moduleCode = String(formData.get('module') ?? '')
+  const mode = String(formData.get('mode') ?? '')
+  const until = String(formData.get('until') ?? '').trim()
+  const { error } =
+    mode === 'clear'
+      ? await supabase.rpc('platform_clear_module_override', {
+          p_center_id: centerId,
+          p_module: moduleCode,
+          p_reason: reasonOf(formData),
+        })
+      : await supabase.rpc('platform_set_module_override', {
+          p_center_id: centerId,
+          p_module: moduleCode,
+          p_mode: mode,
+          p_reason: reasonOf(formData),
+          ...(until ? { p_until: until } : {}),
+        })
+  if (error) return { message: toAppError(error, t('admin', 'actionFailed')).message }
+  revalidatePath('/admin')
+  return { notice: t('admin', 'moduleDone') }
+}

@@ -207,7 +207,13 @@ from unnest(array[
   'public.waitlist_digest_at(timestamptz)',
   -- 0103: выбор абонемента отметки — одна копия для триггера и метки панели.
   'public.attendance_subscription_candidates_unchecked(uuid,uuid,uuid,date)',
-  'public.attendance_pick_subscription_unchecked(uuid,uuid,uuid,date)'
+  'public.attendance_pick_subscription_unchecked(uuid,uuid,uuid,date)',
+  -- 0117: модули по тарифу — помощники без грантов (оракул по чужим центрам).
+  'public.module_override_active(uuid,text,text)',
+  'public.module_available(uuid,text)',
+  'public.module_min_plan_name(text)',
+  'public.module_denied_text(uuid,text)',
+  'public.center_module_overrides_immutable()'
 ]) as func,
 unnest(array['public', 'anon', 'authenticated']) as role_name;
 
@@ -511,6 +517,9 @@ select set_eq(
     ('platform_restore_center(uuid,text)'),
     ('platform_deleted_centers()'),
     ('platform_center_actions_recent(integer)'),
+    ('platform_set_module_override(uuid,text,text,text,date)'),
+    ('platform_clear_module_override(uuid,text,text)'),
+    ('platform_center_modules(uuid)'),
     ('platform_gifted_since_payment(uuid)'),
     -- 0100: деньги семьи на карточке плательщика, поступления за день в вебе.
     ('payer_money_summary(uuid)'),
@@ -534,6 +543,7 @@ select set_eq(
     -- 0104: тип центра и модули.
     ('has_module(text)'),
     ('module_visible(text)'),
+    ('module_state()'),
     ('set_center_module(text,boolean)'),
     ('set_center_kind(text)'),
     -- 0105: отработки.
