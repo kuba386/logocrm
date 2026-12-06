@@ -1,4 +1,5 @@
--- pgTAP: скидка за предоплату тарифа платформы (0084).
+-- pgTAP: скидка за предоплату тарифа платформы (0084; с 0116 за год — 25 %,
+-- заявки — на публичный pro: studio скрыт).
 --
 -- Общий набор случаев — тот же, что в packages/core/src/platform-payment.test.ts
 -- (TS-зеркало для подсказки на странице тарифа): одинаковые входы, одинаковые
@@ -23,9 +24,9 @@ select is(public.platform_prepay_discount_pct(m) || '/' || public.platform_payme
     (99000,  1,  '0/99000',     'Solo × 1 — без скидки'),
     (99000,  5,  '0/495000',    'Solo × 5 — граница, без скидки'),
     (99000,  6,  '10/534600',   'Solo × 6 — 10 %'),
-    (390000, 11, '10/3861000',  'Studio × 11 — ещё 10 %'),
-    (390000, 12, '20/3744000',  'Studio × 12 — 20 %'),
-    (790000, 24, '20/15168000', 'Center × 24 — 20 %'),
+    (390000, 11, '10/3861000',  'Pro × 11 — ещё 10 %'),
+    (390000, 12, '25/3510000',  'Pro × 12 — 25 % (0116)'),
+    (790000, 24, '25/14220000', 'AI × 24 — 25 % (0116)'),
     (12345,  6,  '10/66663',    '12345 × 6 — 10 %, ровная сумма'),
     (12345,  7,  '10/77774',    '12345 × 7 — 77773,5 тыйына → 77774 (половина вверх)')
   ) as c(p, m, expected, label);
@@ -69,36 +70,36 @@ $$;
 select public.tests_claims('a0840000-0000-0000-0000-000000000001', 'a0840000-0000-0000-0000-0000000000c1');
 set local role authenticated;
 select throws_ok(
-  $q$ select public.submit_platform_payment('studio', 0, 'mbank', null) $q$,
+  $q$ select public.submit_platform_payment('pro', 0, 'mbank', null) $q$,
   '22023', null,
   'Срок 0 месяцев — отказ до расчёта суммы');
 select throws_ok(
-  $q$ select public.submit_platform_payment('studio', 25, 'mbank', null) $q$,
+  $q$ select public.submit_platform_payment('pro', 25, 'mbank', null) $q$,
   '22023', null,
   'Срок 25 месяцев — отказ до расчёта суммы');
-select public.submit_platform_payment('studio', 1, 'mbank', null);
+select public.submit_platform_payment('pro', 1, 'mbank', null);
 reset role;
 
 select public.tests_claims('a0840000-0000-0000-0000-000000000002', 'a0840000-0000-0000-0000-0000000000c2');
 set local role authenticated;
-select public.submit_platform_payment('studio', 6, 'elcart', null);
+select public.submit_platform_payment('pro', 6, 'elcart', null);
 reset role;
 
 select public.tests_claims('a0840000-0000-0000-0000-000000000003', 'a0840000-0000-0000-0000-0000000000c3');
 set local role authenticated;
-select public.submit_platform_payment('studio', 12, 'cash', null);
+select public.submit_platform_payment('pro', 12, 'cash', null);
 reset role;
 select public.tests_claims(null, null);
 
 select is(
   (select claimed_amount_tiyin from public.platform_payments where center_id = 'a0840000-0000-0000-0000-0000000000c1'),
-  390000, 'Studio × 1 — в заявке полная цена');
+  390000, 'Pro × 1 — в заявке полная цена');
 select is(
   (select claimed_amount_tiyin from public.platform_payments where center_id = 'a0840000-0000-0000-0000-0000000000c2'),
-  2106000, 'Studio × 6 — в заявке минус 10 %');
+  2106000, 'Pro × 6 — в заявке минус 10 %');
 select is(
   (select claimed_amount_tiyin from public.platform_payments where center_id = 'a0840000-0000-0000-0000-0000000000c3'),
-  3744000, 'Studio × 12 — в заявке минус 20 %');
+  3510000, 'Pro × 12 — в заявке минус 25 % (0116)');
 
 select is(
   (select (e.payload->>'amount_tiyin')::int from public.events e
@@ -111,7 +112,7 @@ select is(
 select is(
   (select (e.payload->>'amount_tiyin')::int from public.events e
     where e.type = 'platform.payment_submitted' and e.center_id = 'a0840000-0000-0000-0000-0000000000c3'),
-  3744000, 'Событие × 12 — та же сумма, что в заявке');
+  3510000, 'Событие × 12 — та же сумма, что в заявке');
 
 
 -- 3. Права ------------------------------------------------------------------------------------------------

@@ -1,7 +1,9 @@
 import Link from 'next/link'
 import type { CSSProperties } from 'react'
 import s from './landing.module.css'
+import { platformPaymentAmountTiyin, prepayDiscountPercent } from '@logocrm/core'
 import { LandingMotion } from './landing-motion'
+import { LandingPlans, type LandingPlan } from './landing-plans'
 
 // Этапы — сид goal_stages (0036): тот же порядок и те же названия, что видит логопед.
 const STAGES = [
@@ -50,26 +52,107 @@ const AUDIENCES = [
   },
 ]
 
-const PLANS = [
+// Тарифы — зеркало справочника public.plans (0116): коды, цены и лимиты
+// совпадают со строками миграции. Суммы за 6 и 12 месяцев считает то же
+// зеркало скидки, что и страница тарифа (packages/core), — на сервере, при
+// сборке страницы; источник истины для заявки — submit_platform_payment.
+const PERIODS = [1, 6, 12] as const
+
+const NO_BONUS = 'Обучение и внедрение — отдельно'
+const EXPERT_BONUS = {
+  1: NO_BONUS,
+  6: '+5 часов эксперта: настройка и обучение команды',
+  12: '+7 часов эксперта и внедрение под ключ',
+} as const
+
+const PLAN_DEFS: Array<Omit<LandingPlan, 'prices'> & { priceTiyin: number }> = [
   {
-    name: 'Solo',
-    price: '990',
-    note: 'Частная практика',
-    limits: ['1 специалист', 'До 40 учеников', '30 протоколов из голосовых в месяц', '100 вопросов помощнику в месяц'],
+    code: 'base',
+    name: 'Базовый',
+    tagline: 'Учёт центра',
+    priceTiyin: 150000,
+    bonus: { 1: NO_BONUS, 6: NO_BONUS, 12: NO_BONUS },
+    limits: ['Специалисты без ограничений', 'До 300 учеников'],
+    items: [
+      'Расписание специалистов и кабинетов без накладок',
+      'Абонементы, заморозки, рассрочка и долги',
+      'Зарплата специалистов, расходы и отчёты',
+      'Речевая карта, цели по звукам, домашние задания',
+      'Приложение на телефон для всей команды',
+    ],
   },
   {
-    name: 'Studio',
-    price: '3\u202f900',
-    note: 'Пробный период — на этом тарифе',
-    limits: ['До 5 специалистов', 'До 200 учеников', '200 протоколов из голосовых в месяц', '500 вопросов помощнику в месяц'],
+    code: 'pro',
+    name: 'Расширенный',
+    tagline: 'Учёт, заявки и родители',
+    popular: true,
+    priceTiyin: 390000,
+    bonus: EXPERT_BONUS,
+    limits: ['Специалисты без ограничений', 'До 300 учеников', '50 протоколов из голосовых в месяц'],
+    items: [
+      'Всё из Базового',
+      'Воронка: от заявки до первого занятия',
+      'Онлайн-запись со страницы центра и лист ожидания',
+      'Telegram-бот для родителей: напоминания, подтверждение, долги',
+      'Отчёт родителю о прогрессе за месяц',
+      '200 вопросов ИИ-помощнику в месяц',
+    ],
   },
   {
-    name: 'Center',
-    price: '7\u202f900',
-    note: 'Для большого центра',
-    limits: ['Специалисты без ограничений', 'Ученики без ограничений', '1000 протоколов из голосовых в месяц', '2000 вопросов помощнику в месяц'],
+    code: 'ai',
+    name: 'AI',
+    tagline: 'Центр, который работает с ИИ',
+    priceTiyin: 790000,
+    bonus: EXPERT_BONUS,
+    limits: ['Специалисты без ограничений', 'До 300 учеников', '1000 протоколов из голосовых в месяц'],
+    items: [
+      'Всё из Расширенного',
+      'Голосовое после занятия становится протоколом для каждого логопеда',
+      '2000 вопросов ИИ-помощнику: касса, должники, загрузка',
+      'Подходит центру, где все специалисты пишут протоколы голосом',
+    ],
   },
 ]
+
+function formatSomInt(tiyin: number): string {
+  return new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 0 }).format(Math.round(tiyin / 100))
+}
+
+const PLANS: LandingPlan[] = PLAN_DEFS.map(({ priceTiyin, ...plan }) => ({
+  ...plan,
+  prices: Object.fromEntries(
+    PERIODS.map((months) => {
+      const total = platformPaymentAmountTiyin(priceTiyin, months)
+      return [
+        months,
+        { perMonth: formatSomInt(total / months), total: formatSomInt(total), discount: prepayDiscountPercent(months) },
+      ]
+    }),
+  ) as LandingPlan['prices'],
+}))
+
+// «Сколько это стоит» — цены отдельных сервисов по их публичным тарифам
+// (ноябрь 2026, данные сравнения Umai CRM и прайса AlfaCRM). Перед правкой
+// цифр — сверить с сайтами сервисов.
+const STACK = [
+  { name: 'CRM для учёта (AlfaCRM, Paraplan)', price: 4000 },
+  { name: 'CRM для заявок (amoCRM, Битрикс24)', price: 6000 },
+  { name: 'Оповещения родителям в мессенджере', price: 900 },
+]
+const STACK_SETUP = 30000
+const STACK_MONTH = STACK.reduce((sum, item) => sum + item.price, 0)
+const OURS_PLAN_TIYIN = 390000
+const OURS_MONTH = OURS_PLAN_TIYIN / 100
+// Внедрение бесплатно только при оплате за год — поэтому и сравнение за год.
+const OURS_YEAR = platformPaymentAmountTiyin(OURS_PLAN_TIYIN, 12) / 100
+const STACK_YEAR = STACK_MONTH * 12 + STACK_SETUP
+const SAVING_YEAR = STACK_YEAR - OURS_YEAR
+
+const CONTACT_HREF = 'https://wa.me/996707001107'
+
+function som(n: number): string {
+  return new Intl.NumberFormat('ru-RU').format(n)
+}
 
 export function Landing() {
   return (
@@ -204,31 +287,88 @@ export function Landing() {
           </div>
         </section>
 
+        <section className={s.section} aria-labelledby="cost-title">
+          <h2 id="cost-title" className={s.sectionTitle}>
+            Сколько это стоит
+          </h2>
+          <p className={s.sectionLead}>
+            Центры платят за несколько сервисов и их настройку. В LogoCRM учёт, заявки и связь с
+            родителями уже вместе.
+          </p>
+          <div className={s.cost}>
+            <div className={s.costColumn}>
+              <h3 className={s.costTitle}>Отдельные сервисы</h3>
+              <dl className={s.costList}>
+                {STACK.map((item) => (
+                  <div key={item.name} className={s.costRow}>
+                    <dt>{item.name}</dt>
+                    <dd>{som(item.price)} сом/мес</dd>
+                  </div>
+                ))}
+                <div className={s.costRow}>
+                  <dt>Настройка и связка между ними</dt>
+                  <dd>от {som(STACK_SETUP)} сом разово</dd>
+                </div>
+                <div className={s.costTotal}>
+                  <dt>Итого за год</dt>
+                  <dd>{som(STACK_YEAR)} сом</dd>
+                </div>
+              </dl>
+            </div>
+            <div className={s.costColumnOurs}>
+              <h3 className={s.costTitle}>LogoCRM «Расширенный»</h3>
+              <dl className={s.costList}>
+                <div className={s.costRow}>
+                  <dt>Учёт, заявки, онлайн-запись, Telegram для родителей</dt>
+                  <dd>{som(OURS_MONTH)} сом/мес</dd>
+                </div>
+                <div className={s.costRow}>
+                  <dt>Скидка при оплате за год</dt>
+                  <dd>−{prepayDiscountPercent(12)}%</dd>
+                </div>
+                <div className={s.costRow}>
+                  <dt>Внедрение под ключ при оплате за год</dt>
+                  <dd>0 сом</dd>
+                </div>
+                <div className={s.costTotal}>
+                  <dt>Итого за год</dt>
+                  <dd>{som(OURS_YEAR)} сом</dd>
+                </div>
+              </dl>
+            </div>
+          </div>
+          <p className={s.costSaving}>
+            Остаётся у центра — <strong>{som(SAVING_YEAR)} сом в год</strong>.
+          </p>
+          <p className={s.costFootnote}>
+            Цены сервисов — по их публичным тарифам на ноябрь 2026.
+          </p>
+        </section>
+
         <section className={s.section} aria-labelledby="plans-title">
           <h2 id="plans-title" className={s.sectionTitle}>
             Тарифы
           </h2>
           <p className={s.sectionLead}>
-            Цена в месяц за весь центр, без доплаты за каждого сотрудника. Первые 14 дней — бесплатно.
-            При оплате сразу за 6 месяцев — скидка 10%, за 12 месяцев — 20%.
+            Платите за центр, а не за сотрудников. Первые 14 дней — бесплатно, без оплаты и привязки
+            карты.
           </p>
-          <div className={s.plans}>
-            {PLANS.map((plan) => (
-              <div key={plan.name} className={s.plan}>
-                <h3 className={s.planName}>{plan.name}</h3>
-                <p className={s.planPrice}>
-                  {plan.price}
-                  <span className={s.planCurrency}> сом в месяц</span>
-                </p>
-                <p className={s.planNote}>{plan.note}</p>
-                <ul className={s.ruledList}>
-                  {plan.limits.map((limit) => (
-                    <li key={limit}>{limit}</li>
-                  ))}
-                </ul>
-              </div>
-            ))}
-          </div>
+          <LandingPlans plans={PLANS} contactHref={CONTACT_HREF} />
+          <ul className={s.terms}>
+            <li>
+              <strong>Филиалы.</strong> Второй и каждый следующий центр одного владельца — на 10%
+              дешевле. Скидка складывается со скидкой за срок оплаты.
+            </li>
+            <li>
+              <strong>Внедрение.</strong> На «Расширенном» и «AI» при оплате за 6 месяцев — 5 часов
+              эксперта, за год — 7 часов и внедрение под ключ: перенос базы, настройка, обучение
+              команды. На «Базовом» и при помесячной оплате — по прайсу.
+            </li>
+            <li>
+              <strong>Поддержка</strong> в WhatsApp и по email бесплатна на любом тарифе. Обновления
+              входят в цену.
+            </li>
+          </ul>
         </section>
 
         <section className={s.closing} aria-labelledby="closing-title">

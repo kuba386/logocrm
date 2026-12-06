@@ -6,8 +6,9 @@ import { z } from 'zod'
 export const roleSchema = z.enum(['owner', 'admin', 'teacher', 'parent', 'registrar', 'finance'])
 export type Role = z.infer<typeof roleSchema>
 
-// Коды тарифов — зеркало справочника public.plans (0049); 'ai' заменён на 'center'.
-export const planSchema = z.enum(['trial', 'solo', 'studio', 'center'])
+// Коды тарифов — зеркало справочника public.plans (0049, 0116): solo/studio/center
+// скрыты в 0116 и остаются у прежних клиентов, base/pro/ai — публичные.
+export const planSchema = z.enum(['trial', 'solo', 'studio', 'center', 'base', 'pro', 'ai'])
 export type Plan = z.infer<typeof planSchema>
 
 export const signInSchema = z.object({

@@ -128,11 +128,13 @@ select throws_ok(
 
 
 -- 3. Заявка от центра в read-only (Р3, Р11, Р14) -----------------------------------------------------------
+-- С 0116 solo/studio скрыты: центр на solo подаёт на публичный pro (та же цена,
+-- что studio), свой solo — продлевает; trial-центр Б — на base.
 
 select public.tests_claims('a0510000-0000-0000-0000-000000000003','a0510000-0000-0000-0000-0000000000c1');
 set local role authenticated;
 select throws_ok(
-  $q$ select public.submit_platform_payment('studio', 3, 'mbank', null) $q$,
+  $q$ select public.submit_platform_payment('pro', 3, 'mbank', null) $q$,
   '42501', null,
   'Специалист заявку не подаёт');
 reset role;
@@ -140,13 +142,13 @@ reset role;
 select public.tests_claims('a0510000-0000-0000-0000-000000000001','a0510000-0000-0000-0000-0000000000c1');
 set local role authenticated;
 select lives_ok(
-  $q$ select public.submit_platform_payment('studio', 3, 'mbank', '  чек в телеграме  ') $q$,
+  $q$ select public.submit_platform_payment('pro', 3, 'mbank', '  чек в телеграме  ') $q$,
   'Владелец просроченного центра подаёт заявку — путь оплаты не под guard');
 reset role;
 
 select is(
   (select p.claimed_amount_tiyin from public.platform_payments p where p.center_id = 'a0510000-0000-0000-0000-0000000000c1'),
-  (select pl.price_tiyin * 3 from public.plans pl where pl.code = 'studio'),
+  (select pl.price_tiyin * 3 from public.plans pl where pl.code = 'pro'),
   'Сумма заявки — прайс × месяцы, посчитано в SQL (Р11)');
 select is(
   (select count(*)::int from public.events where type = 'platform.payment_submitted' and center_id = 'a0510000-0000-0000-0000-0000000000c1'),
@@ -264,23 +266,23 @@ create temporary table t0051_trial as
   select trial_ends_at from public.centers where id = 'a0510000-0000-0000-0000-0000000000c2';
 select public.tests_claims('a0510000-0000-0000-0000-000000000005','a0510000-0000-0000-0000-0000000000c2');
 set local role authenticated;
-select public.submit_platform_payment('solo', 1, 'cash', null);
+select public.submit_platform_payment('base', 1, 'cash', null);
 reset role;
 select public.tests_claims('a0510000-0000-0000-0000-000000000004', null);
 set local role authenticated;
 select public.extend_subscription(
   (select id from public.platform_payments where center_id = 'a0510000-0000-0000-0000-0000000000c2' and confirmed_at is null),
-  'solo', 1, 99000, false);
+  'base', 1, 150000, false);
 reset role;
 select ok(
-  (select c.plan = 'solo' and c.subscription_until = t.trial_ends_at + interval '1 month'
+  (select c.plan = 'base' and c.subscription_until = t.trial_ends_at + interval '1 month'
      from public.centers c, t0051_trial t where c.id = 'a0510000-0000-0000-0000-0000000000c2'),
-  'Trial: тариф solo, срок = конец trial + 1 месяц — остаток не сгорел');
+  'Trial: тариф base, срок = конец trial + 1 месяц — остаток не сгорел');
 
 -- Отклонение с причиной, после него новая заявка проходит (Р3).
 select public.tests_claims('a0510000-0000-0000-0000-000000000005','a0510000-0000-0000-0000-0000000000c2');
 set local role authenticated;
-select public.submit_platform_payment('solo', 1, 'other', 'перевод другу');
+select public.submit_platform_payment('base', 1, 'other', 'перевод другу');
 reset role;
 select public.tests_claims('a0510000-0000-0000-0000-000000000004', null);
 set local role authenticated;
@@ -296,7 +298,7 @@ select ok(
 select public.tests_claims('a0510000-0000-0000-0000-000000000005','a0510000-0000-0000-0000-0000000000c2');
 set local role authenticated;
 select lives_ok(
-  $q$ select public.submit_platform_payment('solo', 1, 'mbank', null) $q$,
+  $q$ select public.submit_platform_payment('base', 1, 'mbank', null) $q$,
   'После отклонения новая заявка проходит');
 reset role;
 
@@ -309,7 +311,7 @@ select throws_ok(
   $q$ select public.extend_subscription(
         (select id from public.platform_payments where center_id = 'a0510000-0000-0000-0000-0000000000c2'
             and confirmed_at is null and rejected_at is null and withdrawn_at is null),
-        'solo', 1, 99000, false) $q$,
+        'base', 1, 150000, false) $q$,
   '42704', null,
   'Мягко удалённый центр платформа не продлевает');
 reset role;
@@ -350,7 +352,7 @@ select set_eq(
   $$ values ('a0510000-0000-0000-0000-000000000004:telegram') $$,
   'Заявка уходит только платформе в telegram — owner центра с Telegram в списке нет');
 select ok(
-  (select m.message like '%Центр 0051 просрочен%' and m.message like '%Studio%' and m.message like '%Mbank%'
+  (select m.message like '%Центр 0051 просрочен%' and m.message like '%Расширенный%' and m.message like '%Mbank%'
       and m.message like '%' || (select p.id::text from public.platform_payments p where p.center_id = 'a0510000-0000-0000-0000-0000000000c1' and p.withdrawn_at is not null) || '%'
       and m.subject_id is null
      from public.event_messages((select min(id) from public.events where type = 'platform.payment_submitted' and center_id = 'a0510000-0000-0000-0000-0000000000c1')) m),
