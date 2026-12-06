@@ -250,6 +250,10 @@ values
   ('t0053_zero', 'Тест-ноль', 100000, '{"teachers": 5, "students": 100, "ai_notes_month": 0}'::jsonb, 900, false),
   ('t0053_unlimited', 'Тест-безлимит', 500000, '{"teachers": 5, "students": 100, "ai_notes_month": -1}'::jsonb, 901, false)
 on conflict (code) do nothing;
+-- 0117: тариф без строк plan_modules теряет ИИ — тестовые тарифы его дают.
+insert into public.plan_modules (plan_code, module_code) values
+  ('t0053_zero', 'ai'), ('t0053_unlimited', 'ai')
+on conflict do nothing;
 
 update public.centers set plan = 't0053_zero' where id = 'a0530000-0000-0000-0000-0000000000c1';
 select public.tests_claims(null, null);

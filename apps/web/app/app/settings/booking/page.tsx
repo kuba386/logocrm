@@ -3,6 +3,7 @@ import { redirect } from 'next/navigation'
 import { workHoursSummary } from '@logocrm/core'
 import { createClient } from '@/lib/supabase/server'
 import { getMyRole } from '@/lib/session'
+import { getCenterProfile } from '@/lib/center-profile'
 import { siteUrl } from '@/lib/env'
 import { toAppError } from '@/lib/errors'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -23,7 +24,8 @@ export default async function BookingSettingsPage() {
   const { data: role } = await getMyRole()
   if (role !== 'owner' && role !== 'admin') redirect('/app')
 
-  const [{ data: center }, { data: teachers, error: teachersError }, { data: hours }] = await Promise.all([
+  const [profile, { data: center }, { data: teachers, error: teachersError }, { data: hours }] = await Promise.all([
+    getCenterProfile(),
     supabase.from('centers').select('slug, settings').maybeSingle(),
     supabase
       .from('teachers')
@@ -35,7 +37,11 @@ export default async function BookingSettingsPage() {
   ])
 
   const settings = (center?.settings ?? {}) as Record<string, unknown>
-  const enabled = Boolean(settings.booking_enabled)
+  // 0117 (А-10): витрина открыта, только если запись опубликована И модуль
+  // «Онлайн-запись» действует по тарифу — то же условие, что booking_published.
+  const bookingModule = profile.moduleStates.find((m) => m.code === 'booking')
+  const moduleOn = bookingModule?.enabled ?? false
+  const enabled = Boolean(settings.booking_enabled) && moduleOn
   const horizon = typeof settings.booking_horizon_days === 'number' ? settings.booking_horizon_days : 14
   const step = typeof settings.booking_step_min === 'number' ? settings.booking_step_min : 30
   const link = `${siteUrl()}/book/${center?.slug ?? ''}`
@@ -71,7 +77,17 @@ export default async function BookingSettingsPage() {
             <code className="break-all rounded-md bg-muted px-2 py-1 text-sm">{link}</code>
             <CopyButton text={link} />
           </div>
-          <BookingToggleForm enabled={enabled} />
+          {moduleOn ? (
+            <BookingToggleForm enabled={enabled} />
+          ) : (
+            <p className="text-sm text-muted-foreground">
+              Онлайн-запись не входит в ваш тариф
+              {bookingModule?.minPlanName ? ` — она доступна с тарифа «${bookingModule.minPlanName}»` : ''}.{' '}
+              <Link href="/app/settings/plan" className="font-medium text-primary underline-offset-4 hover:underline">
+                Сменить тариф
+              </Link>
+            </p>
+          )}
         </CardContent>
       </Card>
 

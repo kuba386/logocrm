@@ -3,6 +3,7 @@ import { cookies } from 'next/headers'
 import { CheckCircle2, Circle } from 'lucide-react'
 import { createClient } from '@/lib/supabase/server'
 import { t } from '@/lib/messages'
+import { getCenterProfile } from '@/lib/center-profile'
 import { SETUP_STEPS, setupHiddenCookie, setupProgress, type SetupStepKey } from '@/lib/setup-checklist'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -27,7 +28,7 @@ export async function SetupChecklist({ centerId }: { centerId: string }) {
   const supabase = await createClient()
   const exists = { count: 'exact', head: true } as const
 
-  const [rooms, services, subscriptionTypes, teachers, students, lessons, telegram, center] = await Promise.all([
+  const [rooms, services, subscriptionTypes, teachers, students, lessons, telegram, center, profile] = await Promise.all([
     supabase.from('rooms').select('id', exists).is('deleted_at', null).eq('is_active', true),
     supabase.from('services').select('id', exists).is('deleted_at', null).eq('is_active', true),
     supabase.from('subscription_types').select('id', exists).is('deleted_at', null).eq('is_active', true),
@@ -37,6 +38,7 @@ export async function SetupChecklist({ centerId }: { centerId: string }) {
     // Своя привязка: бот пишет тому, кто привязал, — как на /app/telegram.
     supabase.from('telegram_accounts').select('id', exists).is('unlinked_at', null),
     supabase.from('centers').select('settings').eq('id', centerId).maybeSingle(),
+    getCenterProfile(),
   ])
 
   // Ошибка запроса — не «шаг не сделан»: лучше не показать плашку вовсе,
@@ -52,7 +54,9 @@ export async function SetupChecklist({ centerId }: { centerId: string }) {
     students: (students.count ?? 0) > 0,
     lessons: (lessons.count ?? 0) > 0,
     telegram: (telegram.count ?? 0) > 0,
-    booking: Boolean((center.data?.settings as Record<string, unknown> | null)?.booking_enabled),
+    // 0117 (А-10): без модуля «Онлайн-запись» в тарифе шаг не требуется —
+    // иначе плашка на «Базовом» не закрылась бы никогда.
+    booking: !profile.modules.has('booking') || Boolean((center.data?.settings as Record<string, unknown> | null)?.booking_enabled),
   }
   const progress = setupProgress(state)
   if (progress.complete) return null

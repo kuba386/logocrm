@@ -111,16 +111,19 @@ export type Database = {
       app_modules: {
         Row: {
           code: string
+          sellable: boolean
           sort: number
           title: string
         }
         Insert: {
           code: string
+          sellable?: boolean
           sort?: number
           title: string
         }
         Update: {
           code?: string
+          sellable?: boolean
           sort?: number
           title?: string
         }
@@ -835,6 +838,57 @@ export type Database = {
           title?: string
         }
         Relationships: []
+      }
+      center_module_overrides: {
+        Row: {
+          center_id: string
+          created_at: string
+          created_by: string | null
+          id: string
+          mode: string
+          module_code: string
+          revoked_at: string | null
+          revoked_by: string | null
+          until: string | null
+        }
+        Insert: {
+          center_id: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          mode: string
+          module_code: string
+          revoked_at?: string | null
+          revoked_by?: string | null
+          until?: string | null
+        }
+        Update: {
+          center_id?: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          mode?: string
+          module_code?: string
+          revoked_at?: string | null
+          revoked_by?: string | null
+          until?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "center_module_overrides_center_id_fkey"
+            columns: ["center_id"]
+            isOneToOne: false
+            referencedRelation: "centers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "center_module_overrides_module_code_fkey"
+            columns: ["module_code"]
+            isOneToOne: false
+            referencedRelation: "app_modules"
+            referencedColumns: ["code"]
+          },
+        ]
       }
       center_modules: {
         Row: {
@@ -3756,6 +3810,36 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "payments"
             referencedColumns: ["id", "center_id"]
+          },
+        ]
+      }
+      plan_modules: {
+        Row: {
+          module_code: string
+          plan_code: string
+        }
+        Insert: {
+          module_code: string
+          plan_code: string
+        }
+        Update: {
+          module_code?: string
+          plan_code?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "plan_modules_module_code_fkey"
+            columns: ["module_code"]
+            isOneToOne: false
+            referencedRelation: "app_modules"
+            referencedColumns: ["code"]
+          },
+          {
+            foreignKeyName: "plan_modules_plan_code_fkey"
+            columns: ["plan_code"]
+            isOneToOne: false
+            referencedRelation: "plans"
+            referencedColumns: ["code"]
           },
         ]
       }
@@ -7101,12 +7185,37 @@ export type Database = {
         Args: { p_lesson_id: string; p_notes?: string; p_status: string }
         Returns: undefined
       }
+      module_available: {
+        Args: { p_center: string; p_code: string }
+        Returns: boolean
+      }
+      module_denied_text: {
+        Args: { p_center: string; p_code: string }
+        Returns: string
+      }
       module_guarded_tables: {
         Args: never
         Returns: {
           insert_only: boolean
           module_code: string
           table_name: string
+        }[]
+      }
+      module_min_plan_name: { Args: { p_code: string }; Returns: string }
+      module_override_active: {
+        Args: { p_center: string; p_code: string; p_mode: string }
+        Returns: boolean
+      }
+      module_state: {
+        Args: never
+        Returns: {
+          enabled: boolean
+          min_plan_name: string
+          module_code: string
+          sellable: boolean
+          source: string
+          title: string
+          until: string
         }[]
       }
       module_visible: { Args: { p_code: string }; Returns: boolean }
@@ -7304,6 +7413,19 @@ export type Database = {
           reason: string
         }[]
       }
+      platform_center_modules: {
+        Args: { p_center_id: string }
+        Returns: {
+          enabled: boolean
+          in_plan: boolean
+          module_code: string
+          override_expired: boolean
+          override_mode: string
+          override_until: string
+          sellable: boolean
+          title: string
+        }[]
+      }
       platform_centers: {
         Args: never
         Returns: {
@@ -7325,6 +7447,10 @@ export type Database = {
           until_text: string
           writable: boolean
         }[]
+      }
+      platform_clear_module_override: {
+        Args: { p_center_id: string; p_module: string; p_reason: string }
+        Returns: undefined
       }
       platform_create_center: {
         Args: {
@@ -7428,6 +7554,16 @@ export type Database = {
       platform_reason: { Args: { p_reason: string }; Returns: string }
       platform_restore_center: {
         Args: { p_center_id: string; p_reason: string }
+        Returns: undefined
+      }
+      platform_set_module_override: {
+        Args: {
+          p_center_id: string
+          p_mode: string
+          p_module: string
+          p_reason: string
+          p_until?: string
+        }
         Returns: undefined
       }
       platform_summary: { Args: never; Returns: Json }
