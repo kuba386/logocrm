@@ -32,6 +32,8 @@ export async function saveService(_prev: CatalogState, formData: FormData): Prom
     default_price_tiyin: priceTiyin,
     kind: text(formData, 'kind') || 'individual',
     is_active: formData.get('isActive') === 'on',
+    // 0119: цену можно называть клиентам — ИИ-помощнику в Telegram.
+    show_price_to_clients: formData.get('showPrice') === 'on',
   }
 
   const { error } = id

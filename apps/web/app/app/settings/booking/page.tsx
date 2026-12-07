@@ -45,6 +45,10 @@ export default async function BookingSettingsPage() {
   const horizon = typeof settings.booking_horizon_days === 'number' ? settings.booking_horizon_days : 14
   const step = typeof settings.booking_step_min === 'number' ? settings.booking_step_min : 30
   const link = `${siteUrl()}/book/${center?.slug ?? ''}`
+  // 0119: ИИ-помощник в Telegram — ссылка, если модуль действует и задан бот.
+  const botName = process.env.NEXT_PUBLIC_TELEGRAM_BOT
+  const aiAdmin = profile.moduleStates.find((m) => m.code === 'ai_admin')
+  const askLink = botName && center?.slug ? `https://t.me/${botName}?start=ask_${center.slug}` : null
 
   const hoursByTeacher = new Map<string, WorkInterval[]>()
   for (const h of hours ?? []) {
@@ -83,6 +87,36 @@ export default async function BookingSettingsPage() {
             <p className="text-sm text-muted-foreground">
               Онлайн-запись не входит в ваш тариф
               {bookingModule?.minPlanName ? ` — она доступна с тарифа «${bookingModule.minPlanName}»` : ''}.{' '}
+              <Link href="/app/settings/plan" className="font-medium text-primary underline-offset-4 hover:underline">
+                Сменить тариф
+              </Link>
+            </p>
+          )}
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader className="flex-row items-start justify-between gap-3 space-y-0">
+          <div className="space-y-1.5">
+            <CardTitle>ИИ-помощник в Telegram</CardTitle>
+            <CardDescription>
+              Отвечает родителям про услуги и цены (только у услуг с отметкой «Цену можно называть клиентам»),
+              предлагает свободное время и оформляет заявку. Непонятное передаёт вам — во «Заявки → Чаты ИИ».
+            </CardDescription>
+          </div>
+          <StatusBadge tone={aiAdmin?.enabled ? 'success' : 'neutral'}>{aiAdmin?.enabled ? 'Работает' : 'Недоступен'}</StatusBadge>
+        </CardHeader>
+        <CardContent className="space-y-2">
+          {aiAdmin?.enabled && askLink ? (
+            <div className="flex flex-wrap items-center gap-2">
+              <code className="break-all rounded-md bg-muted px-2 py-1 text-sm">{askLink}</code>
+              <CopyButton text={askLink} />
+            </div>
+          ) : aiAdmin?.enabled ? (
+            <p className="text-sm text-muted-foreground">Бот платформы ещё не подключён — ссылка появится после его запуска.</p>
+          ) : (
+            <p className="text-sm text-muted-foreground">
+              ИИ-помощник входит в тариф {aiAdmin?.minPlanName ? `«${aiAdmin.minPlanName}»` : 'AI'}.{' '}
               <Link href="/app/settings/plan" className="font-medium text-primary underline-offset-4 hover:underline">
                 Сменить тариф
               </Link>

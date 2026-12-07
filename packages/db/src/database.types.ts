@@ -4216,6 +4216,90 @@ export type Database = {
         }
         Relationships: []
       }
+      receptionist_chats: {
+        Row: {
+          booking_request_id: string | null
+          center_id: string
+          closed_at: string | null
+          consent_at: string
+          created_at: string
+          deleted_at: string | null
+          handed_off_at: string | null
+          id: string
+          last_message_at: string
+          state: string
+          updated_at: string
+        }
+        Insert: {
+          booking_request_id?: string | null
+          center_id: string
+          closed_at?: string | null
+          consent_at?: string
+          created_at?: string
+          deleted_at?: string | null
+          handed_off_at?: string | null
+          id?: string
+          last_message_at?: string
+          state?: string
+          updated_at?: string
+        }
+        Update: {
+          booking_request_id?: string | null
+          center_id?: string
+          closed_at?: string | null
+          consent_at?: string
+          created_at?: string
+          deleted_at?: string | null
+          handed_off_at?: string | null
+          id?: string
+          last_message_at?: string
+          state?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      receptionist_messages: {
+        Row: {
+          center_id: string
+          created_at: string
+          created_by: string | null
+          delivered_at: string | null
+          id: string
+          intent: string | null
+          receptionist_chat_id: string
+          redacted_at: string | null
+          role: string
+          text: string | null
+          tg_message_id: number | null
+        }
+        Insert: {
+          center_id: string
+          created_at?: string
+          created_by?: string | null
+          delivered_at?: string | null
+          id?: string
+          intent?: string | null
+          receptionist_chat_id: string
+          redacted_at?: string | null
+          role: string
+          text?: string | null
+          tg_message_id?: number | null
+        }
+        Update: {
+          center_id?: string
+          created_at?: string
+          created_by?: string | null
+          delivered_at?: string | null
+          id?: string
+          intent?: string | null
+          receptionist_chat_id?: string
+          redacted_at?: string | null
+          role?: string
+          text?: string | null
+          tg_message_id?: number | null
+        }
+        Relationships: []
+      }
       rooms: {
         Row: {
           capacity: number
@@ -4414,6 +4498,7 @@ export type Database = {
       }
       services: {
         Row: {
+          show_price_to_clients: boolean
           center_id: string
           created_at: string
           created_by: string | null
@@ -4428,6 +4513,7 @@ export type Database = {
           updated_at: string
         }
         Insert: {
+          show_price_to_clients?: boolean
           center_id?: string
           created_at?: string
           created_by?: string | null
@@ -4442,6 +4528,7 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          show_price_to_clients?: boolean
           center_id?: string
           created_at?: string
           created_by?: string | null
@@ -7224,6 +7311,9 @@ export type Database = {
         }[]
       }
       module_visible: { Args: { p_code: string }; Returns: boolean }
+      receptionist_reply: { Args: { p_chat: string; p_text: string }; Returns: string }
+      receptionist_return: { Args: { p_chat: string }; Returns: undefined }
+      receptionist_take: { Args: { p_chat: string }; Returns: undefined }
       month_open_lessons_count: { Args: { p_month: string }; Returns: number }
       my_memberships: {
         Args: never

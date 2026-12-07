@@ -98,3 +98,28 @@ export async function enrollWaitlist(
   revalidatePath('/app/students')
   return { notice: t('bookingQueue', 'enrollSuccess'), studentId: data ?? undefined }
 }
+
+/** ИИ-администратор (0119): взять разговор, ответить, вернуть боту. Права — в SQL. */
+export async function takeReceptionistChat(chatId: string, _prev: QueueState): Promise<QueueState> {
+  const supabase = await createClient()
+  const { error } = await supabase.rpc('receptionist_take', { p_chat: chatId })
+  if (error) return { message: toAppError(error, 'Не удалось взять разговор').message }
+  revalidatePath('/app/bookings')
+  return { notice: 'Разговор ваш — бот молчит, пока вы не вернёте его' }
+}
+
+export async function returnReceptionistChat(chatId: string, _prev: QueueState): Promise<QueueState> {
+  const supabase = await createClient()
+  const { error } = await supabase.rpc('receptionist_return', { p_chat: chatId })
+  if (error) return { message: toAppError(error, 'Не удалось вернуть разговор боту').message }
+  revalidatePath('/app/bookings')
+  return { notice: 'Разговор снова ведёт ИИ-помощник' }
+}
+
+export async function replyReceptionistChat(chatId: string, _prev: QueueState, formData: FormData): Promise<QueueState> {
+  const supabase = await createClient()
+  const { error } = await supabase.rpc('receptionist_reply', { p_chat: chatId, p_text: String(formData.get('text') ?? '') })
+  if (error) return { message: toAppError(error, 'Не удалось отправить ответ').message }
+  revalidatePath('/app/bookings')
+  return { notice: 'Ответ отправлен — родитель получит его в Telegram в течение минуты' }
+}

@@ -22,7 +22,7 @@ export default async function ServicesPage() {
 
   const { data: services } = await supabase
     .from('services')
-    .select('id, name, duration_min, default_price_tiyin, kind, is_active')
+    .select('id, name, duration_min, default_price_tiyin, kind, is_active, show_price_to_clients')
     .is('deleted_at', null)
     .order('name')
 
@@ -64,6 +64,10 @@ export default async function ServicesPage() {
               <label className="flex items-center gap-2 self-end text-sm">
                 <input type="checkbox" name="isActive" defaultChecked />
                 Активна
+              </label>
+              <label className="flex items-center gap-2 self-end text-sm">
+                <input type="checkbox" name="showPrice" />
+                Цену можно называть клиентам
               </label>
             </div>
           </CatalogForm>
@@ -125,6 +129,10 @@ export default async function ServicesPage() {
                   <label className="flex items-center gap-2 self-end text-sm">
                     <input type="checkbox" name="isActive" defaultChecked={service.is_active} />
                     Активна
+                  </label>
+                  <label className="flex items-center gap-2 self-end text-sm">
+                    <input type="checkbox" name="showPrice" defaultChecked={service.show_price_to_clients} />
+                    Цену можно называть клиентам
                   </label>
                 </div>
               </CatalogForm>
