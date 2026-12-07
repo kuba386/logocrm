@@ -50,6 +50,11 @@ async function handleUpdate(update: Update): Promise<void> {
 
   // Телефон по кнопке «Поделиться номером» — заявка ИИ-администратора (0119).
   if (message?.contact) {
+    // Только свой номер кнопкой «Поделиться номером», не пересланная визитка.
+    if (message.contact.user_id === undefined || message.contact.user_id !== message.from?.id) {
+      await sendMessage(message.chat.id, 'Нужен ваш номер — нажмите кнопку «Поделиться номером» внизу экрана.')
+      return
+    }
     try {
       await handleReceptionistContact(message.chat.id, message.contact.phone_number)
     } catch (error) {
@@ -110,8 +115,11 @@ async function handleUpdate(update: Update): Promise<void> {
       else if (command === '/stop') {
         // Сначала ИИ-разговор (0119, отзыв согласия), потом привязка аккаунта.
         const closed = await rpc<boolean>('receptionist_stop', { p_chat: chatId }).catch(() => false)
-        if (closed) await sendMessage(chatId, 'ИИ-помощник отключён. Переписка закрыта.')
-        else await handleStop(chatId)
+        if (closed) {
+          // Одной командой — и ИИ-разговор, и привязка аккаунта, если она есть.
+          await rpc('bot_unlink_telegram', { p_chat_id: chatId }).catch(() => null)
+          await sendMessage(chatId, 'ИИ-помощник отключён, переписка закрыта. Сообщения бота в этом чате больше не придут.')
+        } else await handleStop(chatId)
       }
       else if (command === '/today') await handleToday(chatId)
       else if (command === '/balance') await handleBalance(chatId)

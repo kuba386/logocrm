@@ -140,7 +140,10 @@ select public.receptionist_begin(7001190, 101, 'Здравствуйте, ско
 
 select is((select r ->> 'status' from t_turn), 'ok', 'Ход начат');
 select ok((select (r -> 'services') @> '[{"name": "Логопед"}]'::jsonb from t_turn), 'Контекст: услуги центра');
-select ok((select not (r::text ~ '150000|1 500|1500') from t_turn), 'В контекст модели цены не идут');
+select is_empty(
+  $$ select k from t_turn, jsonb_array_elements(r -> 'services') e, jsonb_object_keys(e) k
+      where k not in ('id', 'name', 'duration_min') $$,
+  'В контекст модели у услуг только id, название и длительность — без цен');
 select is((public.receptionist_begin(7001190, 101, 'Здравствуйте, сколько стоит логопед?') ->> 'status'), 'duplicate',
   'Повтор того же апдейта Telegram — не пишется и не платится');
 select is(
@@ -162,6 +165,13 @@ select ok(
 select is(
   public.receptionist_finish((select (r ->> 'turn_id')::uuid from t_turn), 'ещё раз', null, true, 'gpt-4o-mini', 1, 1),
   false, 'Повторный finish закрытого хода — false, без исключения');
+
+-- Ревью SQL п.4: на втором ходе в историю не идут ответ с ценой и сообщения сотрудника.
+create temporary table t_turn1b as select public.receptionist_begin(7001190, 110, 'А по субботам работаете?') as r;
+select is_empty(
+  $$ select h from t_turn1b, jsonb_array_elements(r -> 'history') h where h ->> 'text' ~ '1500' $$,
+  'Ответ бота с ценой в историю для модели не попадает');
+select public.receptionist_finish((select (r ->> 'turn_id')::uuid from t_turn1b), 'Напишите удобное время.', 'other', false, null, 0, 0);
 
 
 -- 5. Инварианты состояний и ролей --------------------------------------------------------------------------
@@ -198,11 +208,28 @@ select throws_ok($q$ select public.receptionist_reply((select id from public.rec
   '42501', null, 'Специалист не отвечает в ИИ-чате');
 select tests_claims(null, null);
 
-select is(
-  (select count(*)::int from public.receptionist_outbox_claim()), 1, 'Ответ сотрудника — в очереди бота');
-select lives_ok($q$ select public.receptionist_outbox_done((select message_id from public.receptionist_outbox_claim() limit 1)) $q$,
+create temporary table t_claim as select * from public.receptionist_outbox_claim();
+select is((select count(*)::int from t_claim), 1, 'Ответ сотрудника — в очереди бота');
+select is((select count(*)::int from public.receptionist_outbox_claim()), 0,
+  'Захваченное сообщение второй прогон не берёт (аренда, ревью SQL п.2)');
+select lives_ok($q$ select public.receptionist_outbox_done((select message_id from t_claim limit 1)) $q$,
   'Бот отметил доставку');
-select is((select count(*)::int from public.receptionist_outbox_claim()), 0, 'Очередь пуста');
+update public.receptionist_messages set delivery_claimed_at = null where role = 'staff';
+select is((select count(*)::int from public.receptionist_outbox_claim()), 0, 'Доставленное в очередь не возвращается');
+
+-- Недоставляемое (бот заблокирован) после 5 попыток не держит очередь.
+select tests_claims('01190000-0000-0000-0000-0000000000a2', '01190000-0000-0000-0000-0000000000c1');
+select public.receptionist_reply((select id from public.receptionist_chats limit 1), 'второй ответ');
+select tests_claims(null, null);
+update public.receptionist_messages set delivery_attempts = 5 where role = 'staff' and delivered_at is null;
+select is((select count(*)::int from public.receptionist_outbox_claim()), 0, 'После 5 попыток сообщение помечено недоставленным');
+select ok((select bool_and(delivery_failed_at is not null) from public.receptionist_messages where role = 'staff' and delivered_at is null),
+  'delivery_failed_at проставлен');
+
+select throws_ok(
+  $q$ select public.receptionist_book(7001190, '01190000-0000-0000-0000-000000000051', '01190000-0000-0000-0000-0000000000b1',
+        now() + interval '2 days', 'Ребёнок', 'Мама', '0700011999') $q$,
+  '22023', null, 'Запись в разговоре сотрудника — отказ');
 
 update public.receptionist_chats set state = 'closed'
  where center_id = '01190000-0000-0000-0000-0000000000c1';
@@ -265,6 +292,21 @@ select is(public.receptionist_redact(), 1, 'Стирается только ст
 select ok(
   (select count(*) = 1 from public.receptionist_messages where text is null and redacted_at is not null),
   'Строка осталась, текст стёрт');
+
+-- 10. Подарок ИИ-администратора поверх тарифа (ревью SQL п.6) ----------------------------------------------
+
+insert into public.platform_admins (email) values ('u1-0119@test.kg');
+update auth.users set email_confirmed_at = now() where id = '01190000-0000-0000-0000-0000000000a1';
+select tests_claims('01190000-0000-0000-0000-0000000000a1', null);
+select is(public.plan_limit('01190000-0000-0000-0000-0000000000c2', 'ai_receptionist_month'), 0, '«Расширенный»: лимит бота 0');
+select public.platform_set_module_override('01190000-0000-0000-0000-0000000000c2', 'ai_admin', 'grant', 'пилот бота');
+select is(public.plan_limit('01190000-0000-0000-0000-0000000000c2', 'ai_receptionist_month'), 1000,
+  'Подарок ИИ-администратора — лимит тарифа AI');
+
+-- 11. /stop закрывает чат и связь ---------------------------------------------------------------------------
+select tests_claims(null, null);
+select is(public.receptionist_stop(7001190), true, '/stop закрыл ИИ-разговор');
+select is((public.receptionist_begin(7001190, 301, 'вы тут?') ->> 'status'), 'no_chat', 'После /stop бот не ведёт ИИ-разговор');
 
 select * from finish();
 rollback;

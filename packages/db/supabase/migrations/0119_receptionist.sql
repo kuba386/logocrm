@@ -57,6 +57,55 @@ alter table public.ai_usage add constraint ai_usage_kind_check
   check (kind in ('transcribe', 'summary', 'question', 'receptionist'));
 
 
+-- Подарок модуля поверх тарифа — с лимитом (ревью SQL п.6): тело 0117 + ai_admin.
+create or replace function public.plan_limit(p_center_id uuid, p_key text)
+  returns integer
+  language plpgsql
+  stable
+  security definer
+  set search_path = ''
+as $$
+declare
+  v_limits jsonb;
+  v_value  integer;
+begin
+  select p.limits into v_limits
+    from public.centers c
+    join public.plans p on p.code = c.plan
+   where c.id = p_center_id;
+
+  if v_limits is null or jsonb_typeof(v_limits -> p_key) <> 'number' then
+    raise exception 'У центра не задан тариф — обратитесь к администратору платформы'
+      using errcode = '23514';
+  end if;
+
+  v_value := (v_limits ->> p_key)::integer;
+
+  -- 0117 (А-5, решение владельца 6.12.2026): «ИИ-помощник», подаренный
+  -- платформой поверх тарифа без ИИ (лимит 0), получает лимит самого
+  -- дешёвого продаваемого тарифа с этим модулем — иначе подарок пуст.
+  -- 0119 (ревью SQL п.6): то же для ИИ-администратора — лимит бота по
+  -- самому дешёвому продаваемому тарифу с модулем ai_admin.
+  if v_value = 0 and (
+       (p_key in ('ai_notes_month', 'ai_questions_month') and public.module_override_active(p_center_id, 'ai', 'grant'))
+    or (p_key = 'ai_receptionist_month' and public.module_override_active(p_center_id, 'ai_admin', 'grant'))) then
+    select (p.limits ->> p_key)::integer into v_value
+      from public.plans p
+      join public.plan_modules pm on pm.plan_code = p.code
+                                 and pm.module_code = case when p_key = 'ai_receptionist_month' then 'ai_admin' else 'ai' end
+     where p.is_public and p.code <> 'trial' and jsonb_typeof(p.limits -> p_key) = 'number'
+     order by p.sort
+     limit 1;
+    v_value := coalesce(v_value, 0);
+  end if;
+
+  return v_value;
+end;
+$$;
+
+revoke all on function public.plan_limit(uuid, text) from public, anon, authenticated, service_role;
+
+
 -- 2. Таблицы -------------------------------------------------------------------------------------------
 
 create table if not exists public.receptionist_chat_states (
@@ -98,11 +147,13 @@ create index if not exists receptionist_chats_state_idx on public.receptionist_c
 create index if not exists receptionist_chats_booking_idx on public.receptionist_chats (booking_request_id);
 
 create table if not exists public.receptionist_chat_links (
-  receptionist_chat_id uuid primary key references public.receptionist_chats (id) on delete cascade,
+  receptionist_chat_id uuid primary key,
   center_id            uuid not null references public.centers (id) on delete cascade,
   telegram_chat_id     bigint not null constraint receptionist_chat_links_chat_positive check (telegram_chat_id > 0),
   created_at           timestamptz not null default now(),
-  closed_at            timestamptz
+  closed_at            timestamptz,
+  constraint receptionist_chat_links_chat_fk foreign key (receptionist_chat_id, center_id)
+    references public.receptionist_chats (id, center_id) on delete cascade
 );
 comment on table public.receptionist_chat_links is
   'Связь ИИ-чата с Telegram (0119 Р4): chat_id — не данные центра. Без грантов, вне экспорта. Один живой ИИ-чат на Telegram-чат.';
@@ -122,6 +173,9 @@ create table if not exists public.receptionist_messages (
   created_at           timestamptz not null default now(),
   redacted_at          timestamptz,
   delivered_at         timestamptz,
+  delivery_claimed_at  timestamptz,
+  delivery_attempts    integer not null default 0,
+  delivery_failed_at   timestamptz,
   constraint receptionist_messages_chat_fk foreign key (receptionist_chat_id, center_id)
     references public.receptionist_chats (id, center_id) on delete cascade,
   constraint receptionist_messages_text_shape check ((text is null) = (redacted_at is not null)),
@@ -135,12 +189,12 @@ create index if not exists receptionist_messages_chat_idx on public.receptionist
 create index if not exists receptionist_messages_center_idx on public.receptionist_messages (center_id, created_at);
 create index if not exists receptionist_messages_created_by_idx on public.receptionist_messages (created_by);
 create index if not exists receptionist_messages_outbox_idx on public.receptionist_messages (created_at)
-  where role = 'staff' and delivered_at is null;
+  where role = 'staff' and delivered_at is null and delivery_failed_at is null;
 
 create table if not exists public.receptionist_turns (
   id                   uuid primary key default gen_random_uuid(),
   center_id            uuid not null references public.centers (id) on delete cascade,
-  receptionist_chat_id uuid not null references public.receptionist_chats (id) on delete cascade,
+  receptionist_chat_id uuid not null,
   status               text not null default 'running'
     constraint receptionist_turns_status_check check (status in ('running', 'done', 'rule', 'failed')),
   model                text,
@@ -148,12 +202,16 @@ create table if not exists public.receptionist_turns (
   tokens_out           integer not null default 0,
   cost_tiyin           integer not null default 0,
   created_at           timestamptz not null default now(),
-  finished_at          timestamptz
+  finished_at          timestamptz,
+  constraint receptionist_turns_chat_fk foreign key (receptionist_chat_id, center_id)
+    references public.receptionist_chats (id, center_id) on delete cascade
 );
 comment on table public.receptionist_turns is
   'Ходы ИИ-администратора (0119 Р1): running — резерв лимита до ответа модели; done — модель отвечала (в счёт лимита); rule — ответ правилами (не в счёт); failed. Без грантов, вне экспорта.';
 create index if not exists receptionist_turns_center_idx on public.receptionist_turns (center_id, created_at);
-create index if not exists receptionist_turns_chat_idx on public.receptionist_turns (receptionist_chat_id);
+create index if not exists receptionist_turns_chat_idx on public.receptionist_turns (receptionist_chat_id, center_id);
+create index if not exists receptionist_chat_links_chat_center_idx on public.receptionist_chat_links (receptionist_chat_id, center_id);
+create index if not exists receptionist_messages_chat_center_idx on public.receptionist_messages (receptionist_chat_id, center_id);
 
 drop trigger if exists receptionist_chats_set_updated_at on public.receptionist_chats;
 create trigger receptionist_chats_set_updated_at
@@ -240,7 +298,9 @@ begin
     raise exception 'Разговор закрыт' using errcode = '22023';
   end if;
   if new.role = 'staff' then
-    if auth.uid() is null then
+    -- Ревью SQL п.11: сообщение сотрудника — только из receptionist_reply
+    -- (транзакционный флаг, как logocrm.revoke_membership 0050).
+    if auth.uid() is null or current_setting('logocrm.receptionist_staff', true) is distinct from '1' then
       raise exception 'Сообщение сотрудника пишет только сотрудник' using errcode = '42501';
     end if;
   elsif auth.uid() is not null then
@@ -391,6 +451,9 @@ declare
   v_history  jsonb;
 begin
   perform public.receptionist_assert_bot(p_chat);
+  -- Ревью SQL п.7: тот же замок чата, что у consent/stop/handoff — проверка
+  -- дубля апдейта и состояния чата честные.
+  perform pg_advisory_xact_lock(hashtextextended('receptionist_chat:' || p_chat::text, 0));
   -- А-3: живая заметка специалиста важнее ИИ-чата — текст уходит в заметку,
   -- а не в модель и не в переписку центра.
   if exists (select 1 from public.bot_pending_actions a
@@ -412,8 +475,17 @@ begin
     return jsonb_build_object('status', 'duplicate');
   end if;
 
-  insert into public.receptionist_messages (center_id, receptionist_chat_id, role, text, tg_message_id)
-  values (v_chat.center_id, v_chat.id, 'parent', v_text, p_tg_message_id);
+  begin
+    insert into public.receptionist_messages (center_id, receptionist_chat_id, role, text, tg_message_id)
+    values (v_chat.center_id, v_chat.id, 'parent', v_text, p_tg_message_id);
+  exception when unique_violation then
+    return jsonb_build_object('status', 'duplicate');
+  end;
+
+  -- Ревью SQL п.3: брошенный ход (бот упал между begin и finish) — failed,
+  -- иначе резерв держал бы месячный лимит до конца месяца.
+  update public.receptionist_turns set status = 'failed', finished_at = now()
+   where receptionist_chat_id = v_chat.id and status = 'running' and created_at < now() - interval '5 minutes';
 
   -- Разговор ведёт сотрудник — бот молчит; стойке — уведомление (Р9).
   if v_chat.state = 'handed_off' then
@@ -446,7 +518,8 @@ begin
          count(*) filter (where t.created_at > now() - interval '1 hour')
     into v_used, v_hour
     from public.receptionist_turns t
-   where t.center_id = v_chat.center_id and t.status in ('running', 'done');
+   where t.center_id = v_chat.center_id
+     and (t.status = 'done' or (t.status = 'running' and t.created_at > now() - interval '5 minutes'));
   if (v_limit >= 0 and v_used >= v_limit) or v_hour >= 60 then
     perform public.receptionist_handoff_internal(v_chat, 'limit');
     return jsonb_build_object('status', 'limit');
@@ -460,8 +533,11 @@ begin
   -- ADR-009 (7.12): только этот чат и не больше 6 сообщений.
   select coalesce(jsonb_agg(jsonb_build_object('role', x.role, 'text', x.text) order by x.created_at), '[]'::jsonb)
     into v_history
+    -- Ревью SQL п.4: в модель — только родитель и ответы бота без цен;
+    -- сообщения сотрудника (номера, имена) провайдеру не уходят.
     from (select m.role, m.text, m.created_at from public.receptionist_messages m
            where m.receptionist_chat_id = v_chat.id and m.text is not null
+             and (m.role = 'parent' or (m.role = 'bot' and m.intent is distinct from 'pricing_question'))
            order by m.created_at desc limit 6) x;
 
   return jsonb_build_object(
@@ -590,8 +666,8 @@ declare
 begin
   perform public.receptionist_assert_bot(p_chat);
   v_chat := public.receptionist_live_chat(p_chat);
-  if v_chat.id is null then
-    raise exception 'Разговор не найден — откройте ссылку центра ещё раз' using errcode = '22023';
+  if v_chat.id is null or not public.receptionist_available(v_chat.center_id) then
+    raise exception 'Запись через ИИ-помощника сейчас недоступна — напишите «администратор»' using errcode = '22023';
   end if;
   select c.slug into v_slug from public.centers c where c.id = v_chat.center_id;
   return query select * from public.booking_free_slots(v_slug, p_service, p_teacher, p_from, p_days);
@@ -618,6 +694,9 @@ begin
   v_chat := public.receptionist_live_chat(p_chat);
   if v_chat.id is null or v_chat.state <> 'active' then
     raise exception 'Разговор ведёт администратор — он поможет с записью' using errcode = '22023';
+  end if;
+  if not public.receptionist_available(v_chat.center_id) then
+    raise exception 'Запись через ИИ-помощника сейчас недоступна — напишите «администратор»' using errcode = '22023';
   end if;
   select c.slug into v_slug from public.centers c where c.id = v_chat.center_id;
   v_id := public.submit_booking_request(v_slug, p_service, p_teacher, p_starts_at, p_child, p_parent, p_phone);
@@ -655,6 +734,7 @@ declare
   v_chat public.receptionist_chats;
 begin
   perform public.receptionist_assert_bot(p_chat);
+  perform pg_advisory_xact_lock(hashtextextended('receptionist_chat:' || p_chat::text, 0));
   v_chat := public.receptionist_live_chat(p_chat);
   if v_chat.id is null then
     return false;
@@ -675,6 +755,7 @@ declare
   v_chat public.receptionist_chats;
 begin
   perform public.receptionist_assert_bot(p_chat);
+  perform pg_advisory_xact_lock(hashtextextended('receptionist_chat:' || p_chat::text, 0));
   v_chat := public.receptionist_live_chat(p_chat);
   if v_chat.id is null then
     return false;
@@ -697,14 +778,31 @@ begin
   if auth.uid() is not null then
     raise exception 'Недостаточно прав' using errcode = '42501';
   end if;
+  -- Ревью SQL п.2: захват с арендой на минуту (два прогона/инстанса не
+  -- шлют одно и то же), счётчик попыток; после 5 неудач (бот заблокирован)
+  -- сообщение помечается недоставленным и не держит голову очереди.
+  update public.receptionist_messages
+     set delivery_failed_at = now()
+   where role = 'staff' and delivered_at is null and delivery_failed_at is null and delivery_attempts >= 5;
   return query
-    select m.id, l.telegram_chat_id, m.text
-      from public.receptionist_messages m
+    with picked as (
+      select m.id
+        from public.receptionist_messages m
+       where m.role = 'staff' and m.delivered_at is null and m.delivery_failed_at is null and m.text is not null
+         and (m.delivery_claimed_at is null or m.delivery_claimed_at < now() - interval '1 minute')
+       order by m.created_at
+       limit 50
+       for update skip locked
+    ), claimed as (
+      update public.receptionist_messages m
+         set delivery_claimed_at = now(), delivery_attempts = m.delivery_attempts + 1
+        from picked where m.id = picked.id
+      returning m.id, m.receptionist_chat_id, m.text
+    )
+    select c.id, l.telegram_chat_id, c.text
+      from claimed c
       join public.receptionist_chat_links l
-        on l.receptionist_chat_id = m.receptionist_chat_id and l.closed_at is null
-     where m.role = 'staff' and m.delivered_at is null and m.text is not null
-     order by m.created_at
-     limit 50;
+        on l.receptionist_chat_id = c.receptionist_chat_id and l.closed_at is null;
 end;
 $$;
 
@@ -853,9 +951,11 @@ begin
   if v_chat.state = 'active' then
     update public.receptionist_chats set state = 'handed_off' where id = v_chat.id;
   end if;
+  perform set_config('logocrm.receptionist_staff', '1', true);
   insert into public.receptionist_messages (center_id, receptionist_chat_id, role, text)
   values (v_chat.center_id, v_chat.id, 'staff', v_text)
   returning id into v_id;
+  perform set_config('logocrm.receptionist_staff', '', true);
   return v_id;
 end;
 $$;

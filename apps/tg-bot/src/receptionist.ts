@@ -289,8 +289,29 @@ async function askModel(ctx: ReceptionistContext): Promise<{ content: string | n
   }
 }
 
-/** Ответы сотрудников из «Чатов ИИ» — бот забирает их сам (0119 Р7). */
+let delivering = false
+let lastRedact = 0
+
+/**
+ * Ответы сотрудников из «Чатов ИИ» — бот забирает их сам (0119 Р7). Прогоны
+ * не накладываются; захват с арендой и счётчик попыток — в базе. Раз в сутки
+ * — стирание текста старше 90 дней (обещано в согласии, Р8).
+ */
 export async function deliverStaffReplies(): Promise<void> {
+  if (delivering) return
+  delivering = true
+  try {
+    await deliverOnce()
+    if (Date.now() - lastRedact > 24 * 3600 * 1000) {
+      lastRedact = Date.now()
+      await rpc<number>('receptionist_redact', {})
+    }
+  } finally {
+    delivering = false
+  }
+}
+
+async function deliverOnce(): Promise<void> {
   const queue = await rpc<{ message_id: string; telegram_chat_id: number; text: string }[]>('receptionist_outbox_claim', {})
   for (const item of queue) {
     const sent = await sendMessage(item.telegram_chat_id, `Администратор: ${item.text}`)
