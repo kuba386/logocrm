@@ -7655,19 +7655,6 @@ export type Database = {
           reason: string
         }[]
       }
-      platform_center_modules: {
-        Args: { p_center_id: string }
-        Returns: {
-          enabled: boolean
-          in_plan: boolean
-          module_code: string
-          override_expired: boolean
-          override_mode: string
-          override_until: string
-          sellable: boolean
-          title: string
-        }[]
-      }
       platform_center_health: {
         Args: never
         Returns: {
@@ -7699,6 +7686,19 @@ export type Database = {
           staff_total: number
           students_active: number
           write_state: string
+        }[]
+      }
+      platform_center_modules: {
+        Args: { p_center_id: string }
+        Returns: {
+          enabled: boolean
+          in_plan: boolean
+          module_code: string
+          override_expired: boolean
+          override_mode: string
+          override_until: string
+          sellable: boolean
+          title: string
         }[]
       }
       platform_centers: {
