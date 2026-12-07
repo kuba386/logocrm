@@ -49,6 +49,15 @@ describe('parseReceptionistReply', () => {
     expect(parseReceptionistReply('{"intent":"booking_request","service_id":"x","reply":"Подберу время"}', ['s1']).service_id).toBeNull()
   })
   it('битый JSON — other без ответа', () => {
-    expect(parseReceptionistReply('не json', ['s1'])).toEqual({ intent: 'other', service_id: null, reply: null })
+    expect(parseReceptionistReply('не json', ['s1'])).toEqual({ intent: 'other', service_id: null, mood: 'neutral', reply: null })
+  })
+  it('тон: только явное negative зовёт человека, прочее — neutral', () => {
+    expect(parseReceptionistReply('{"intent":"other","mood":"negative","reply":"Понимаю"}', []).mood).toBe('negative')
+    expect(parseReceptionistReply('{"intent":"other","mood":"angry","reply":"Понимаю"}', []).mood).toBe('neutral')
+    expect(parseReceptionistReply('{"intent":"other","reply":"Понимаю"}', []).mood).toBe('neutral')
+  })
+  it('тон спрашивается в том же вызове: в инструкции есть поле mood', () => {
+    const body = buildReceptionistRequest({ center_name: 'Ц', today: '2026-12-07', timezone: 'Asia/Bishkek', services: [], teachers: [], history: [] })
+    expect(body.messages[0]?.content).toContain('"mood"')
   })
 })

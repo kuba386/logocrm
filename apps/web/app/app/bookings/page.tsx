@@ -112,7 +112,7 @@ export default async function BookingsPage({
   // 0119: «Чаты ИИ» — разговоры ИИ-администратора, которые не закрыты.
   const { data: chats } = await supabase
     .from('receptionist_chats')
-    .select('id, state, last_message_at, booking_request_id')
+    .select('id, state, handoff_reason, last_message_at, booking_request_id')
     .neq('state', 'closed')
     .order('last_message_at', { ascending: false })
     .limit(50)
@@ -182,8 +182,14 @@ export default async function BookingsPage({
                     )}
                   >
                     <span>{formatInTimeZone(c.last_message_at, timezone, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</span>
-                    <span className={cn('text-xs', c.state === 'handed_off' ? 'text-warning' : 'text-muted-foreground')}>
-                      {c.state === 'handed_off' ? 'ждёт сотрудника' : 'ведёт ИИ'}
+                    {/* 0121: жалоба — главное, что видит стойка в списке. */}
+                    <span
+                      className={cn(
+                        'text-xs',
+                        c.handoff_reason === 'complaint' ? 'font-medium text-destructive' : c.state === 'handed_off' ? 'text-warning' : 'text-muted-foreground',
+                      )}
+                    >
+                      {c.handoff_reason === 'complaint' ? 'недоволен' : c.state === 'handed_off' ? 'ждёт сотрудника' : 'ведёт ИИ'}
                     </span>
                   </Link>
                 ))

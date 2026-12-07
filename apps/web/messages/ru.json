@@ -340,7 +340,20 @@
     "upcomingTitle": "Дальше сегодня",
     "upcomingNone": "Больше занятий сегодня нет.",
     "toSchedule": "Расписание →",
-    "moreInSchedule": "Ещё {count} в расписании →"
+    "moreInSchedule": "Ещё {count} в расписании →",
+    "riskTitle": "Могут уйти",
+    "riskHint": "по посещениям, записи и абонементам за 90 дней",
+    "riskNone": "Тревожных сигналов нет.",
+    "riskFailed": "Не удалось загрузить список.",
+    "riskMore": "и ещё {count}",
+    "riskLastVisit": "был {date}",
+    "riskNoVisit": "визитов не было",
+    "risk_absences": "Пропуски подряд",
+    "risk_gone_quiet": "Давно не был",
+    "risk_not_renewed": "Не продлил абонемент",
+    "riskStep_absences": "Позвонить родителю, узнать причину пропусков",
+    "riskStep_gone_quiet": "Предложить время и записать",
+    "riskStep_not_renewed": "Напомнить о продлении абонемента"
   },
   "teacherRates": {
     "title": "Ставки специалистов",

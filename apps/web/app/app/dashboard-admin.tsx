@@ -9,6 +9,7 @@ import { t } from '@/lib/messages'
 import { toAppError } from '@/lib/errors'
 import { PageHeader } from '@/components/ui/page-header'
 import { SetupChecklist } from './setup-checklist'
+import { RiskCard } from './risk-card'
 
 function dayRange(timeZone: string): { todayStart: string; todayEnd: string; monthFirst: string } {
   const today = isoDayInZone(new Date(), timeZone)
@@ -121,9 +122,12 @@ export async function AdminDashboard({
   setupCenterId?: string | null
 }) {
   const range = dayRange(timeZone)
-  const [ops, money] = await Promise.all([
+  const supabase = await createClient()
+  const [ops, money, risk] = await Promise.all([
     loadOps(range.todayStart, range.todayEnd, showLessons),
     loadMoney(range.monthFirst, finance),
+    // «Могут уйти» (0121) — тем же множеством ролей, что занятия: стойка, не finance.
+    showLessons ? supabase.rpc('students_at_risk', { p_top: 5 }) : Promise.resolve(null),
   ])
 
   return (
@@ -140,6 +144,8 @@ export async function AdminDashboard({
       <div className="grid gap-4 lg:grid-cols-3">
         <OpsCards ops={ops} showLessons={showLessons} timeZone={timeZone} canOpenDebts={canOpenDebts} />
       </div>
+
+      {risk ? <RiskCard data={risk.data} failed={!!risk.error} timeZone={timeZone} /> : null}
     </div>
   )
 }

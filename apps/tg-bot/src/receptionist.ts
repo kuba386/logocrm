@@ -38,6 +38,34 @@ const WELCOME =
   'Позвать администратора — напишите «администратор».'
 
 const HANDOFF_TEXT = 'Передал ваш вопрос администратору центра — он ответит здесь.'
+const COMPLAINT_TEXT = 'Понимаю вас и сожалею, что так вышло. Передал ваше сообщение администратору центра — он свяжется с вами здесь.'
+
+/**
+ * Жалоба в разговоре, который уже у человека (лимит, недоступность, «Взять»):
+ * только правило, без модели. База повышает причину до complaint одним
+ * событием стойке (0121 Р5).
+ */
+async function escalateComplaint(chatId: number, text: string): Promise<void> {
+  if (classifyIntent(text).intent === 'complaint') {
+    await rpc('receptionist_handoff', { p_chat: chatId, p_reason: 'complaint' })
+  }
+}
+
+/** Причина передачи для уведомления стойке (event_messages, 0121). */
+function handoffReason(intent: string): string {
+  switch (intent) {
+    case 'complaint':
+      return 'complaint'
+    case 'human_handoff':
+      return 'asked'
+    case 'reschedule_request':
+      return 'reschedule'
+    case 'cancellation_request':
+      return 'cancel'
+    default:
+      return 'unsure'
+  }
+}
 
 type BeginResult =
   | { status: 'no_chat' | 'pending_note' | 'duplicate' | 'empty' | 'handed_off' | 'unavailable' | 'limit' }
@@ -117,15 +145,21 @@ export async function handleReceptionistText(chatId: number, text: string, messa
   if (begin.status === 'no_chat' || begin.status === 'pending_note') return false
   if (begin.status === 'unavailable' || begin.status === 'limit') {
     drafts.delete(chatId)
+    await escalateComplaint(chatId, text)
     await sendMessage(chatId, HANDOFF_TEXT)
     return true
   }
-  if (begin.status !== 'ok') return true
+  if (begin.status !== 'ok') {
+    // Разговор уже ведёт сотрудник: модель не зовём, но жалобу видно (этап 24).
+    if (begin.status === 'handed_off') await escalateComplaint(chatId, text)
+    return true
+  }
 
   const rule = classifyIntent(text)
   let intent: string = rule.intent
   let serviceId: string | null = begin.services.length === 1 ? (begin.services[0]?.id ?? null) : null
   let modelReply: string | null = null
+  let negative = rule.intent === 'complaint'
   let usage: { model: string; in: number; out: number } | null = null
 
   if (rule.confidence < INTENT_CONFIDENCE_THRESHOLD && env.openaiKey) {
@@ -136,6 +170,7 @@ export async function handleReceptionistText(chatId: number, text: string, messa
       intent = parsed.intent
       serviceId = parsed.service_id ?? serviceId
       modelReply = parsed.reply
+      negative = negative || parsed.mood === 'negative' || parsed.intent === 'complaint'
     }
   }
 
@@ -143,7 +178,12 @@ export async function handleReceptionistText(chatId: number, text: string, messa
   let buttons: Button[][] | undefined
   let handoff = false
 
-  if (intent === 'human_handoff' || intent === 'reschedule_request' || intent === 'cancellation_request') {
+  // Этап 24: недовольного родителя ведёт человек — раньше любых других веток.
+  if (negative) {
+    intent = 'complaint'
+    reply = COMPLAINT_TEXT
+    handoff = true
+  } else if (intent === 'human_handoff' || intent === 'reschedule_request' || intent === 'cancellation_request') {
     reply = HANDOFF_TEXT
     handoff = true
   } else if (intent === 'pricing_question') {
@@ -174,9 +214,16 @@ export async function handleReceptionistText(chatId: number, text: string, messa
     p_tokens_in: usage?.in ?? 0,
     p_tokens_out: usage?.out ?? 0,
   })
-  if (!delivered) return true // разговор уже ведёт сотрудник — молчим
+  if (!delivered) {
+    // Разговор взял сотрудник, пока шёл вызов модели — молчим, но жалобу не теряем.
+    if (negative) await rpc('receptionist_handoff', { p_chat: chatId, p_reason: 'complaint' })
+    return true
+  }
+  // Этап 24: передача — до ответа родителю. Упади бот между ними, стойка уже
+  // знает о разговоре; наоборот родителю сказали бы «передал», а чат остался
+  // бы у ИИ без события (ревью архитектора, п. 13).
+  if (handoff) await rpc('receptionist_handoff', { p_chat: chatId, p_reason: handoffReason(intent) })
   await sendMessage(chatId, reply, buttons ? { buttons } : undefined)
-  if (handoff) await rpc('receptionist_handoff', { p_chat: chatId, p_reason: intent === 'human_handoff' ? 'asked' : 'unsure' })
   return true
 }
 
