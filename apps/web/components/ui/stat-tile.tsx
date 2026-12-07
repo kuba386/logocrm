@@ -3,12 +3,14 @@ import type { LucideIcon } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import type { StatusTone } from '@/components/ui/status-badge'
 
+// Иконка — цветом фона страницы, не белым: в тёмной теме цвета статусов
+// светлые, и белое на них не читалось бы.
 const TONES: Record<StatusTone, { tile: string; icon: string }> = {
-  success: { tile: 'bg-success-bg', icon: 'bg-success text-white' },
-  warning: { tile: 'bg-warning-bg', icon: 'bg-warning text-white' },
-  danger: { tile: 'bg-danger-bg', icon: 'bg-danger text-white' },
-  info: { tile: 'bg-info-bg', icon: 'bg-info text-white' },
-  neutral: { tile: 'border border-border bg-card', icon: 'bg-status-neutral text-white' },
+  success: { tile: 'bg-success-bg', icon: 'bg-success text-background' },
+  warning: { tile: 'bg-warning-bg', icon: 'bg-warning text-background' },
+  danger: { tile: 'bg-danger-bg', icon: 'bg-danger text-background' },
+  info: { tile: 'bg-info-bg', icon: 'bg-info text-background' },
+  neutral: { tile: 'border border-border bg-card', icon: 'bg-status-neutral text-background' },
   primary: { tile: 'bg-secondary', icon: 'bg-primary text-primary-foreground' },
 }
 
