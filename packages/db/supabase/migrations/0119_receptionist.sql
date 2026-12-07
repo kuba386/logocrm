@@ -391,6 +391,12 @@ declare
   v_history  jsonb;
 begin
   perform public.receptionist_assert_bot(p_chat);
+  -- А-3: живая заметка специалиста важнее ИИ-чата — текст уходит в заметку,
+  -- а не в модель и не в переписку центра.
+  if exists (select 1 from public.bot_pending_actions a
+              where a.chat_id = p_chat and a.consumed_at is null and a.expires_at > now()) then
+    return jsonb_build_object('status', 'pending_note');
+  end if;
   v_chat := public.receptionist_live_chat(p_chat);
   if v_chat.id is null then
     return jsonb_build_object('status', 'no_chat');

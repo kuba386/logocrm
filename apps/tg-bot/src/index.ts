@@ -16,7 +16,15 @@ import {
   handleVoice,
 } from './commands.ts'
 import { answerCallback, sendMessage, setMyCommands, type Update } from './telegram.ts'
-import { RpcError } from './supabase.ts'
+import { rpc, RpcError } from './supabase.ts'
+import {
+  ASK_PREFIX,
+  deliverStaffReplies,
+  handleAskStart,
+  handleReceptionistCallback,
+  handleReceptionistContact,
+  handleReceptionistText,
+} from './receptionist.ts'
 
 /**
  * Вебхук Telegram. Никакой библиотеки: три команды, четыре вида кнопок и
@@ -36,6 +44,16 @@ async function handleUpdate(update: Update): Promise<void> {
         message.chat.id,
         error instanceof RpcError ? error.message : 'Не получилось принять запись, попробуйте ещё раз',
       )
+    }
+    return
+  }
+
+  // Телефон по кнопке «Поделиться номером» — заявка ИИ-администратора (0119).
+  if (message?.contact) {
+    try {
+      await handleReceptionistContact(message.chat.id, message.contact.phone_number)
+    } catch (error) {
+      await sendMessage(message.chat.id, error instanceof RpcError ? error.message : 'Не получилось, попробуйте позже')
     }
     return
   }
@@ -69,19 +87,32 @@ async function handleUpdate(update: Update): Promise<void> {
 
     try {
       if (!text.startsWith('/')) {
-        // Заметка одним сообщением, если чат её ждёт (0071); иначе подсказка.
+        // ИИ-администратор (0119) — только личный чат и если нет живой заметки
+        // специалиста (это решает база); иначе заметка (0071) или подсказка.
+        if (message.chat.type === undefined || message.chat.type === 'private') {
+          if (await handleReceptionistText(chatId, text, message.message_id ?? null)) return
+        }
         await handleText(chatId, text, message.reply_to_message?.message_id ?? null)
         return
       }
       const [command, argument] = text.split(/\s+/, 2)
-      if (command === '/start') {
+      if (command === '/start' && argument?.startsWith(ASK_PREFIX)) {
+        // Ссылка «Спросить в Telegram» с витрины центра (0119) — до привязки аккаунта.
+        await handleAskStart(chatId, argument.slice(ASK_PREFIX.length))
+      }
+      else if (command === '/start') {
         const from = message.from
         const tgName =
           [from?.first_name, from?.last_name].filter(Boolean).join(' ') ||
           (from?.username ? `@${from.username}` : undefined)
         await handleStart(chatId, argument, tgName)
       }
-      else if (command === '/stop') await handleStop(chatId)
+      else if (command === '/stop') {
+        // Сначала ИИ-разговор (0119, отзыв согласия), потом привязка аккаунта.
+        const closed = await rpc<boolean>('receptionist_stop', { p_chat: chatId }).catch(() => false)
+        if (closed) await sendMessage(chatId, 'ИИ-помощник отключён. Переписка закрыта.')
+        else await handleStop(chatId)
+      }
       else if (command === '/today') await handleToday(chatId)
       else if (command === '/balance') await handleBalance(chatId)
       else if (command === '/debts' || command === '/cash') {
@@ -118,6 +149,13 @@ async function handleUpdate(update: Update): Promise<void> {
 async function handleCallback(chatId: number, data: string): Promise<{ answer: string; failed: boolean }> {
   const [prefix, id] = data.split(':', 2)
   if (prefix === 'c') return { answer: await handleConfirm(chatId, data), failed: false }
+  if (prefix === 'ry' || prefix === 'rs') {
+    try {
+      return { answer: (await handleReceptionistCallback(chatId, data)) ?? 'Не удалось разобрать кнопку', failed: false }
+    } catch (error) {
+      return { answer: error instanceof RpcError ? error.message : 'Не получилось, попробуйте позже', failed: true }
+    }
+  }
   if (!id) return { answer: 'Не удалось разобрать кнопку', failed: true }
 
   try {
@@ -172,6 +210,14 @@ const server = createServer((request, response) => {
 server.listen(env.port, () => {
   console.log(`tg-bot слушает :${env.port}`)
 })
+
+// Ответы сотрудников из «Чатов ИИ» (0119 Р7): бот сам забирает очередь раз в
+// 10 секунд — chat_id не попадает в events и n8n.
+setInterval(() => {
+  void deliverStaffReplies().catch((error: unknown) => {
+    console.error('Ответы сотрудников не доставлены', error)
+  })
+}, 10_000)
 
 // Меню команд — вызов при каждом старте (перезапуски Railway обычны, вызов
 // идемпотентен). Только то, что реально печатают текстом — /start сюда же:

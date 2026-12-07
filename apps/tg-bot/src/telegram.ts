@@ -9,7 +9,12 @@ export type Button = { text: string; callback_data: string }
  * контексту через bot_bind_prompt, а reply_to_message из апдейта уходит в
  * bot_write_note.
  */
-export type Reply = { buttons: Button[][] } | { forceReply: string }
+export type Reply =
+  | { buttons: Button[][] }
+  | { forceReply: string }
+  /** Кнопка «Поделиться номером» (ИИ-администратор, 0119): телефон — не текстом в модель. */
+  | { contact: string }
+  | { removeKeyboard: true }
 
 /** Возвращает message_id отправленного сообщения (нужен для ForceReply). */
 export async function sendMessage(chatId: number, text: string, reply?: Reply): Promise<number | null> {
@@ -18,7 +23,11 @@ export async function sendMessage(chatId: number, text: string, reply?: Reply): 
       ? undefined
       : 'buttons' in reply
         ? { inline_keyboard: reply.buttons }
-        : { force_reply: true, input_field_placeholder: reply.forceReply.slice(0, 64) }
+        : 'contact' in reply
+          ? { keyboard: [[{ text: reply.contact, request_contact: true }]], one_time_keyboard: true, resize_keyboard: true }
+          : 'removeKeyboard' in reply
+            ? { remove_keyboard: true }
+            : { force_reply: true, input_field_placeholder: reply.forceReply.slice(0, 64) }
 
   const response = await fetch(`https://api.telegram.org/bot${env.botToken}/sendMessage`, {
     method: 'POST',
@@ -66,6 +75,10 @@ export type Update = {
     /** Автор — имя попадает на карточку плательщика: «кто подключился» (0098). */
     from?: { first_name?: string; last_name?: string; username?: string }
     text?: string
+    /** Номер апдейта Telegram — повтор не платится дважды (0119). */
+    message_id?: number
+    /** Телефон по кнопке «Поделиться номером» (0119). */
+    contact?: { phone_number: string; user_id?: number }
     /** Подпись к фото/файлу — заметкой не становится (0071 Р14). */
     caption?: string
     /** Ответ на ForceReply-промпт заметки (0071 Р18в). */

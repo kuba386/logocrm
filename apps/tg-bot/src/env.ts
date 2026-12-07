@@ -26,5 +26,10 @@ export const env = {
    * центров мимо узких функций (ADR-008).
    */
   botJwt: required('SUPABASE_BOT_JWT'),
+  /**
+   * Ключ OpenAI ИИ-администратора (0119, ADR-009). Необязателен: без него бот
+   * отвечает только правилами и передаёт непонятное человеку.
+   */
+  openaiKey: process.env.OPENAI_API_KEY ?? null,
   port: Number(process.env.PORT ?? 8080),
 }
