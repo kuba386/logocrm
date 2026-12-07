@@ -57,8 +57,8 @@ select set_eq(
   $$ values ('centers'), ('plans'), ('platform_admins'), ('notification_event_types'), ('telegram_accounts'), ('telegram_link_codes'), ('funnel_stages'),
             ('speech_conclusions'), ('clinical_forms'), ('referral_targets'), ('bot_accounts'),
             ('center_kinds'), ('app_modules'), ('center_kind_modules'),
-            ('booking_modes'), ('waitlist_statuses'), ('plan_modules') $$,
-  'Таблицы без center_id — ровно семнадцать (funnel_stages с 0055, три справочника диагностики с 0059, bot_accounts с 0098, три справочника типов и модулей с 0104, два справочника онлайн-записи с 0109, plan_modules с 0117), все в списке исключений с причиной; новая требует решения (Р7)');
+            ('booking_modes'), ('waitlist_statuses'), ('plan_modules'), ('receptionist_chat_states') $$,
+  'Таблицы без center_id — ровно восемнадцать (funnel_stages с 0055, три справочника диагностики с 0059, bot_accounts с 0098, три справочника типов и модулей с 0104, два справочника онлайн-записи с 0109, plan_modules с 0117, receptionist_chat_states с 0119), все в списке исключений с причиной; новая требует решения (Р7)');
 
 -- Р4: memberships/invitations — только insert. tgtype: 1 = ROW, 2 = BEFORE,
 -- 4 = INSERT, 8 = DELETE, 16 = UPDATE — время и уровень тоже под забором,

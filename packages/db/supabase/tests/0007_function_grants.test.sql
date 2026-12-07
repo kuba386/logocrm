@@ -215,7 +215,15 @@ from unnest(array[
   'public.module_denied_text(uuid,text)',
   'public.center_module_overrides_immutable()',
   -- 0118: ключ сравнения ФИО импорта — без грантов.
-  'public.import_name_key(text)'
+  'public.import_name_key(text)',
+  -- 0119: ИИ-администратор — помощники и триггеры без грантов.
+  'public.receptionist_chats_transition()',
+  'public.receptionist_messages_guard()',
+  'public.receptionist_live_chat(bigint)',
+  'public.receptionist_available(uuid)',
+  'public.receptionist_assert_bot(bigint)',
+  'public.receptionist_handoff_internal(receptionist_chats,text)',
+  'public.receptionist_staff_chat(uuid)'
 ]) as func,
 unnest(array['public', 'anon', 'authenticated']) as role_name;
 
@@ -261,6 +269,18 @@ select set_eq(
     ('ai_job_fail(bigint,text)'),
     ('ai_job_finish(bigint)'),
     ('ai_usage_record(bigint,text,text,integer,integer,integer,text)'),
+    ('receptionist_book(bigint,uuid,uuid,timestamp with time zone,text,text,text)'),
+    ('receptionist_begin(bigint,bigint,text)'),
+    ('receptionist_consent(bigint,text)'),
+    ('receptionist_finish(uuid,text,text,boolean,text,integer,integer)'),
+    ('receptionist_handoff(bigint,text)'),
+    ('receptionist_open(bigint,text)'),
+    ('receptionist_outbox_claim()'),
+    ('receptionist_outbox_done(uuid)'),
+    ('receptionist_prices(bigint)'),
+    ('receptionist_redact()'),
+    ('receptionist_slots(bigint,uuid,uuid,date,integer)'),
+    ('receptionist_stop(bigint)'),
     ('ai_write_lesson_note(bigint,jsonb)'),
     ('arm_voice_request(text,bigint)'),
     ('bot_arm_action(bigint,text,uuid)'),
@@ -547,6 +567,9 @@ select set_eq(
     ('module_visible(text)'),
     ('module_state()'),
     ('import_students(jsonb,boolean,text)'),
+    ('receptionist_take(uuid)'),
+    ('receptionist_return(uuid)'),
+    ('receptionist_reply(uuid,text)'),
     ('set_center_module(text,boolean)'),
     ('set_center_kind(text)'),
     -- 0105: отработки.

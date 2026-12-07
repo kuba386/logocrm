@@ -18,8 +18,8 @@ select * from no_plan();
 -- 1. Каталог и заборы -----------------------------------------------------------------------------
 
 select is(
-  (select string_agg(code, ',' order by sort) from public.app_modules where sellable), 'booking,ai',
-  'Продаваемые модули — booking и ai; clinic/academic — модули типа центра');
+  (select string_agg(code, ',' order by sort) from public.app_modules where sellable), 'booking,ai,ai_admin',
+  'Продаваемые модули — booking, ai и ai_admin (0119); clinic/academic — модули типа центра');
 
 select set_eq(
   $$ select plan_code from public.plan_modules where module_code = 'booking' $$,
