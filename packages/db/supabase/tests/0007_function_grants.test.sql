@@ -460,6 +460,7 @@ select set_eq(
     ('platform_open_payments()'),
     ('platform_centers()'),
     ('platform_summary()'),
+    ('platform_center_health()'),
     ('platform_create_center(text,text,text,text)'),
     ('record_diagnostic(uuid,text,jsonb,jsonb,date,uuid,text,text[],jsonb)'),
     ('update_diagnostic(uuid,text,jsonb,jsonb,date,text,text[],jsonb)'),
