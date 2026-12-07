@@ -6,6 +6,8 @@ import '@fontsource-variable/unbounded'
 import './globals.css'
 import { siteUrl } from '@/lib/env'
 import { RegisterServiceWorker } from '@/components/pwa/register-sw'
+import { ThemeSync } from '@/components/theme/theme-sync'
+import { THEME_INIT_SCRIPT } from '@/lib/theme'
 
 // metadataBase — чтобы ссылки превью (Open Graph) были абсолютными: без него
 // Telegram и WhatsApp показывали ссылку на лендинг голой строкой.
@@ -34,9 +36,14 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="ru">
+    // suppressHydrationWarning: класс `dark` ставит скрипт темы до гидрации.
+    <html lang="ru" suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
+      </head>
       <body>
         {children}
+        <ThemeSync />
         <RegisterServiceWorker />
       </body>
     </html>

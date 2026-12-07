@@ -46,37 +46,6 @@
     --status-info-bg: 204 94% 94%;
   }
 
-  .dark {
-    /* Тёмная тема Stitch не присылал — выведена из тех же ролей Material 3 (inverse-*), не сгенерирована. */
-    --background: 30 6% 19%;
-    --foreground: 20 43% 95%;
-    --card: 30 6% 23%;
-    --card-foreground: 20 43% 95%;
-    --primary: 173 50% 67%;
-    --primary-foreground: 174 100% 6%;
-    --secondary: 167 25% 22%;
-    --secondary-foreground: 167 40% 85%;
-    --muted: 24 8% 18%;
-    --muted-foreground: 20 15% 65%;
-    --accent: 24 8% 18%;
-    --accent-foreground: 20 43% 95%;
-    --destructive: 0 70% 50%;
-    --destructive-foreground: 0 0% 100%;
-    --border: 20 10% 26%;
-    --input: 20 10% 26%;
-    --ring: 173 50% 67%;
-
-    --status-success: 142 60% 45%;
-    --status-success-bg: 142 30% 16%;
-    --status-warning: 32 85% 55%;
-    --status-warning-bg: 32 40% 16%;
-    --status-danger: 0 70% 55%;
-    --status-danger-bg: 0 40% 18%;
-    --status-neutral: 215 16% 65%;
-    --status-neutral-bg: 215 15% 20%;
-    --status-info: 199 95% 74%;
-    --status-info-bg: 204 80% 16%;
-  }
 
   * {
     @apply border-border;
@@ -106,6 +75,47 @@
       scroll-behavior: auto !important;
     }
   }
+}
+
+/* Тёмная тема — вне @layer base: класс `dark` в разметке не встречается,
+   и Tailwind вычищал блок из сборки — с классом на <html> тема молча
+   оставалась светлой. Обычный CSS он не трогает. Класс ставит тема по
+   системе внутри приложения — lib/theme.ts. */
+.dark {
+  color-scheme: dark;
+  /* Тёмная тема Stitch не присылал — выведена из тех же ролей Material 3 (inverse-*), не сгенерирована. */
+  --background: 30 6% 19%;
+  --foreground: 20 43% 95%;
+  --card: 30 6% 23%;
+  --card-foreground: 20 43% 95%;
+  --primary: 173 50% 67%;
+  --primary-foreground: 174 100% 6%;
+  --secondary: 167 25% 22%;
+  --secondary-foreground: 167 40% 85%;
+  --muted: 24 8% 18%;
+  --muted-foreground: 20 15% 68%; /* 65% давал 4,49 на карточке — ниже 4,5 */
+  --accent: 24 8% 18%;
+  --accent-foreground: 20 43% 95%;
+  /* Красный текст («долг», «просрочен») на тёмной карточке: 0 70% 50% давал
+     контраст 2,3 — светлее до 4,6; на красной кнопке текст тёмный. */
+  --destructive: 0 90% 75%;
+  --destructive-foreground: 0 0% 9%;
+  --border: 20 10% 26%;
+  --input: 20 10% 26%;
+  --ring: 173 50% 67%;
+
+  /* Статусы — ≥ 4,5 и на своём фоне, и на карточке (проверено расчётом,
+     до правки danger давал 3,4 на бейдже «Отменён»). */
+  --status-success: 142 55% 55%;
+  --status-success-bg: 142 30% 16%;
+  --status-warning: 32 85% 55%;
+  --status-warning-bg: 32 40% 16%;
+  --status-danger: 0 85% 75%;
+  --status-danger-bg: 0 40% 18%;
+  --status-neutral: 215 16% 72%;
+  --status-neutral-bg: 215 15% 20%;
+  --status-info: 199 95% 74%;
+  --status-info-bg: 204 80% 16%;
 }
 
 @layer components {
