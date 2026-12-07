@@ -7218,6 +7218,10 @@ export type Database = {
           until: string
         }[]
       }
+      import_students: {
+        Args: { p_dry_run?: boolean; p_funnel_stage?: string; p_rows: Json }
+        Returns: Json
+      }
       module_visible: { Args: { p_code: string }; Returns: boolean }
       month_open_lessons_count: { Args: { p_month: string }; Returns: number }
       my_memberships: {

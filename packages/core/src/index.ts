@@ -90,3 +90,18 @@ export {
   workHoursSummary,
   type SlotDay,
 } from './booking'
+export {
+  toText as importCellText,
+  toBirthDate,
+  excelSerialToIso,
+  mapImportHeaders,
+  tableToImportRows,
+  chunkRows,
+  INVALID_DATE,
+  IMPORT_BATCH_SIZE,
+  IMPORT_MAX_ROWS,
+  REQUIRED_IMPORT_FIELDS,
+  type ImportCell,
+  type StudentImportField,
+  type StudentImportRow,
+} from './student-import'
