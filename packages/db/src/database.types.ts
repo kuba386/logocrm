@@ -7655,6 +7655,39 @@ export type Database = {
           reason: string
         }[]
       }
+      platform_center_health: {
+        Args: never
+        Returns: {
+          age_days: number
+          ai_cost_tiyin_month: number
+          attendance_7d: number
+          center_id: string
+          days_left: number
+          gifted: boolean
+          is_trial: boolean
+          last_activity_at: string
+          lessons_done_30d: number
+          lessons_done_7d: number
+          list_price_tiyin: number
+          name: string
+          on_paid_plan: boolean
+          open_claims: number
+          parents_tg: number
+          parents_web: number
+          payers_total: number
+          payments_7d: number
+          plan: string
+          plan_name: string
+          receptionist_turns_month: number
+          risk: string
+          risk_reasons: string[]
+          staff_active_7d: number
+          staff_telegram: number
+          staff_total: number
+          students_active: number
+          write_state: string
+        }[]
+      }
       platform_center_modules: {
         Args: { p_center_id: string }
         Returns: {

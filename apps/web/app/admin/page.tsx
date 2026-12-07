@@ -8,6 +8,7 @@ import { cn } from '@/lib/utils'
 import { ConfirmForm, RejectForm } from './claim-forms'
 import { CreateCenterForm } from './create-center-form'
 import { CenterActions, RestoreForm } from './center-actions'
+import { HealthCard } from './health'
 
 export const metadata = { title: 'Платформа — LogoCRM' }
 
@@ -77,6 +78,7 @@ export default async function AdminPage() {
     { data: confirmed },
     { data: deletedCenters },
     { data: journal },
+    { data: health, error: healthError },
   ] = await Promise.all([
     supabase.rpc('platform_summary'),
     supabase.rpc('platform_centers'),
@@ -91,6 +93,8 @@ export default async function AdminPage() {
       .limit(10),
     supabase.rpc('platform_deleted_centers'),
     supabase.rpc('platform_center_actions_recent', { p_limit: 30 }),
+    // 0120: здоровье центров — риск, активность, охват и ИИ считает SQL.
+    supabase.rpc('platform_center_health'),
   ])
   // 0099 Р3: подаренные вручную дни при смене тарифа считаются оплаченными —
   // у заявки такого центра пульт предупреждает. Решает SQL, по центру заявки.
@@ -204,6 +208,8 @@ export default async function AdminPage() {
           )}
         </CardContent>
       </Card>
+
+      <HealthCard rows={health ?? []} failed={!!healthError} />
 
       <Card>
         <CardHeader>
