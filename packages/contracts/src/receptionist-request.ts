@@ -5,7 +5,9 @@
  *     специалистов, не больше HISTORY_LIMIT сообщений этого чата;
  *   - ни цен, ни телефонов: номера в тексте родителя маскируются до отправки;
  *   - один вызов на сообщение; модель выбирает намерение и пишет короткий
- *     ответ без цифр — цены, окна и часы подставляет бот из базы.
+ *     ответ без цифр — цены, окна и часы подставляет бот из базы;
+ *   - этап 24: в том же ответе — тон родителя (mood). Недовольного бот
+ *     передаёт человеку; второго вызова ради тона нет.
  */
 
 export const RECEPTIONIST_MODEL = 'gpt-4o-mini'
@@ -34,7 +36,7 @@ export function receptionistSystemPrompt(ctx: ReceptionistContext): string {
     'Не называй цены, суммы, даты, время и свободные окна — их покажет система. Не обещай того, чего нет в списке услуг.',
     'Не ставь диагнозов и не давай медицинских советов: предложи консультацию специалиста.',
     'Не проси телефон и имена в тексте — система попросит их кнопками.',
-    'Ответь строго JSON: {"intent": один из booking_request|pricing_question|opening_hours_question|reschedule_request|cancellation_request|human_handoff|other, "service_id": id услуги из списка или null, "reply": одно-два предложения без цифр}.',
+    'Ответь строго JSON: {"intent": один из booking_request|pricing_question|opening_hours_question|reschedule_request|cancellation_request|human_handoff|complaint|other, "service_id": id услуги из списка или null, "mood": "negative", если родитель недоволен, жалуется или раздражён, иначе "neutral", "reply": одно-два предложения без цифр}.',
     `Услуги с id: ${JSON.stringify(ctx.services.map((s) => ({ id: s.id, name: s.name })))}`,
   ].join('\n')
 }
@@ -64,7 +66,8 @@ export function buildReceptionistRequest(ctx: ReceptionistContext): Receptionist
   }
 }
 
-export type ReceptionistReply = { intent: string; service_id: string | null; reply: string | null }
+export type ReceptionistMood = 'negative' | 'neutral'
+export type ReceptionistReply = { intent: string; service_id: string | null; mood: ReceptionistMood; reply: string | null }
 
 /**
  * Разбор ответа модели. Ответ с цифрами отбрасывается: модель не должна
@@ -76,8 +79,10 @@ export function parseReceptionistReply(content: string | null | undefined, servi
     const intent = typeof raw.intent === 'string' ? raw.intent : 'other'
     const serviceId = typeof raw.service_id === 'string' && serviceIds.includes(raw.service_id) ? raw.service_id : null
     const reply = typeof raw.reply === 'string' && raw.reply.trim() && !/\d/.test(raw.reply) ? raw.reply.trim().slice(0, 600) : null
-    return { intent, service_id: serviceId, reply }
+    // Только явное negative: неизвестное значение не должно звать человека.
+    const mood: ReceptionistMood = raw.mood === 'negative' ? 'negative' : 'neutral'
+    return { intent, service_id: serviceId, mood, reply }
   } catch {
-    return { intent: 'other', service_id: null, reply: null }
+    return { intent: 'other', service_id: null, mood: 'neutral', reply: null }
   }
 }

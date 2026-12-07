@@ -4261,6 +4261,7 @@ export type Database = {
           created_at: string
           deleted_at: string | null
           handed_off_at: string | null
+          handoff_reason: string | null
           id: string
           last_message_at: string
           state: string
@@ -4274,6 +4275,7 @@ export type Database = {
           created_at?: string
           deleted_at?: string | null
           handed_off_at?: string | null
+          handoff_reason?: string | null
           id?: string
           last_message_at?: string
           state?: string
@@ -4287,6 +4289,7 @@ export type Database = {
           created_at?: string
           deleted_at?: string | null
           handed_off_at?: string | null
+          handoff_reason?: string | null
           id?: string
           last_message_at?: string
           state?: string
@@ -8477,6 +8480,7 @@ export type Database = {
         }[]
       }
       student_debt_summary: { Args: { p_top?: number }; Returns: Json }
+      students_at_risk: { Args: { p_top?: number }; Returns: Json }
       student_debts: {
         Args: never
         Returns: {

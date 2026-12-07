@@ -38,6 +38,23 @@ const WELCOME =
   'Позвать администратора — напишите «администратор».'
 
 const HANDOFF_TEXT = 'Передал ваш вопрос администратору центра — он ответит здесь.'
+const COMPLAINT_TEXT = 'Понимаю вас и сожалею, что так вышло. Передал ваше сообщение администратору центра — он свяжется с вами здесь.'
+
+/** Причина передачи для уведомления стойке (event_messages, 0121). */
+function handoffReason(intent: string): string {
+  switch (intent) {
+    case 'complaint':
+      return 'complaint'
+    case 'human_handoff':
+      return 'asked'
+    case 'reschedule_request':
+      return 'reschedule'
+    case 'cancellation_request':
+      return 'cancel'
+    default:
+      return 'unsure'
+  }
+}
 
 type BeginResult =
   | { status: 'no_chat' | 'pending_note' | 'duplicate' | 'empty' | 'handed_off' | 'unavailable' | 'limit' }
@@ -126,6 +143,7 @@ export async function handleReceptionistText(chatId: number, text: string, messa
   let intent: string = rule.intent
   let serviceId: string | null = begin.services.length === 1 ? (begin.services[0]?.id ?? null) : null
   let modelReply: string | null = null
+  let negative = rule.intent === 'complaint'
   let usage: { model: string; in: number; out: number } | null = null
 
   if (rule.confidence < INTENT_CONFIDENCE_THRESHOLD && env.openaiKey) {
@@ -136,6 +154,7 @@ export async function handleReceptionistText(chatId: number, text: string, messa
       intent = parsed.intent
       serviceId = parsed.service_id ?? serviceId
       modelReply = parsed.reply
+      negative = negative || parsed.mood === 'negative' || parsed.intent === 'complaint'
     }
   }
 
@@ -143,7 +162,12 @@ export async function handleReceptionistText(chatId: number, text: string, messa
   let buttons: Button[][] | undefined
   let handoff = false
 
-  if (intent === 'human_handoff' || intent === 'reschedule_request' || intent === 'cancellation_request') {
+  // Этап 24: недовольного родителя ведёт человек — раньше любых других веток.
+  if (negative) {
+    intent = 'complaint'
+    reply = COMPLAINT_TEXT
+    handoff = true
+  } else if (intent === 'human_handoff' || intent === 'reschedule_request' || intent === 'cancellation_request') {
     reply = HANDOFF_TEXT
     handoff = true
   } else if (intent === 'pricing_question') {
@@ -175,8 +199,11 @@ export async function handleReceptionistText(chatId: number, text: string, messa
     p_tokens_out: usage?.out ?? 0,
   })
   if (!delivered) return true // разговор уже ведёт сотрудник — молчим
+  // Этап 24: передача — до ответа родителю. Упади бот между ними, стойка уже
+  // знает о разговоре; наоборот родителю сказали бы «передал», а чат остался
+  // бы у ИИ без события (ревью архитектора, п. 13).
+  if (handoff) await rpc('receptionist_handoff', { p_chat: chatId, p_reason: handoffReason(intent) })
   await sendMessage(chatId, reply, buttons ? { buttons } : undefined)
-  if (handoff) await rpc('receptionist_handoff', { p_chat: chatId, p_reason: intent === 'human_handoff' ? 'asked' : 'unsure' })
   return true
 }
 

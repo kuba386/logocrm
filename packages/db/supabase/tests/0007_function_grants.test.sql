@@ -422,6 +422,7 @@ select set_eq(
     ('student_debts()'),
     ('student_debt_problems()'),
     ('student_debt_summary(integer)'),
+    ('students_at_risk(integer)'),
     ('student_debt_page()'),
     ('parent_exercise_ids()'),
     ('student_subscriptions_overdue()'),

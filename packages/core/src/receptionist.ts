@@ -19,6 +19,7 @@ export const RECEPTIONIST_INTENTS = [
   'pricing_question',
   'opening_hours_question',
   'human_handoff',
+  'complaint',
   'other',
 ] as const
 
@@ -39,6 +40,19 @@ type IntentRule = { intent: ReceptionistIntent; signals: RegExp[]; confidence: n
 const w = (body: string) => new RegExp(`(?<![\\p{L}\\d])(?:${body})(?![\\p{L}])`, 'u')
 
 const RULES: IntentRule[] = [
+  // Этап 24: жалоба проверяется первой — недовольного родителя сразу ведёт
+  // человек (как Customer Agent у HubSpot), модель не вызывается.
+  // «Жалобы» в логопедии — симптомы («жалобы: не выговаривает Р»), поэтому
+  // только «жалоба/пожаловаться на вас, специалиста, центр…».
+  {
+    intent: 'complaint',
+    confidence: 0.92,
+    signals: [
+      w(
+        '(?:жалоб\\p{L}*|пожаловат\\p{L}*) на (?:вас|специалист\\p{L}*|логопед\\p{L}*|педагог\\p{L}*|администратор\\p{L}*|центр\\p{L}*|сотрудник\\p{L}*)|недоволен|недовольн\\p{L}*|возмущ\\p{L}*|безобрази\\p{L}*|хамств\\p{L}*|хамит\\p{L}*|нахамил\\p{L}*|обман\\p{L}*|разочаров\\p{L}*|верните деньги|вернуть деньги|возврат денег|нааразы\\p{L}*|даттан\\p{L}*',
+      ),
+    ],
+  },
   {
     intent: 'reschedule_request',
     confidence: 0.89,
