@@ -86,7 +86,7 @@ $$;
 insert into public.students (id, center_id, full_name, payer_id)
 select ('01210000-0000-0000-0000-000000000e' || lpad(n::text, 2, '0'))::uuid,
        '01210000-0000-0000-0000-0000000000c1', 'Ребёнок ' || lpad(n::text, 2, '0'), '01210000-0000-0000-0000-0000000000d1'
-  from generate_series(1, 13) n;
+  from generate_series(1, 17) n;
 insert into public.students (id, center_id, full_name, payer_id) values
   ('01210000-0000-0000-0000-000000000e20', '01210000-0000-0000-0000-0000000000c2', 'Чужой 20', '01210000-0000-0000-0000-0000000000d2');
 
@@ -151,6 +151,10 @@ insert into public.subscriptions (id, center_id, student_id, payer_id, lessons_t
   ('01210000-0000-0000-0000-000000005505', '01210000-0000-0000-0000-0000000000c1', pg_temp.sid(5),
    '01210000-0000-0000-0000-0000000000d1', 1, 70000, 70000, current_date - 30, current_date + 20);
 select pg_temp.mark(5, pg_temp.les(5, -5), 'present');
+-- 0090: в архив — только оплаченный за отработанное пакет.
+insert into public.payments (center_id, payer_id, student_id, subscription_id, amount_tiyin, kind)
+values ('01210000-0000-0000-0000-0000000000c1', '01210000-0000-0000-0000-0000000000d1', pg_temp.sid(5),
+        '01210000-0000-0000-0000-000000005505', 70000, 'payment');
 update public.subscriptions set deleted_at = now() where id = '01210000-0000-0000-0000-000000005505';
 
 -- e06: заморожен сегодня, был 20 дней назад → не сигнал.
@@ -190,6 +194,24 @@ select pg_temp.mark(12, pg_temp.les(12, -3), 'moved');
 select pg_temp.mark(13, pg_temp.les(13, -5), 'absent');
 select pg_temp.mark(13, pg_temp.les(13, -2), 'absent');
 update public.students set status = 'archived' where id = pg_temp.sid(13);
+
+-- e14: пакет закончился 200 дней назад, теперь платит разово и был 5 дней
+-- назад, не записан → не «не продлил» (абонемент вне окна) и не «тихий».
+insert into public.subscriptions (id, center_id, student_id, payer_id, lessons_total, price_tiyin, lesson_price_tiyin, starts_at, ends_at) values
+  ('01210000-0000-0000-0000-000000005514', '01210000-0000-0000-0000-0000000000c1', pg_temp.sid(14),
+   '01210000-0000-0000-0000-0000000000d1', 8, 560000, 70000, current_date - 300, current_date - 200);
+select pg_temp.mark(14, pg_temp.les(14, -5), 'present');
+
+-- e15: абонемент истёк вчера, последнее списание с него 5 дней назад → not_renewed.
+insert into public.subscriptions (id, center_id, student_id, payer_id, lessons_total, price_tiyin, lesson_price_tiyin, starts_at, ends_at) values
+  ('01210000-0000-0000-0000-000000005515', '01210000-0000-0000-0000-0000000000c1', pg_temp.sid(15),
+   '01210000-0000-0000-0000-0000000000d1', 8, 560000, 70000, current_date - 30, current_date - 1);
+select pg_temp.mark(15, pg_temp.les(15, -5), 'present');
+
+-- e16: на паузе с пропусками → не сигнал (только status = active).
+select pg_temp.mark(16, pg_temp.les(16, -5), 'absent');
+select pg_temp.mark(16, pg_temp.les(16, -2), 'absent');
+update public.students set status = 'paused' where id = pg_temp.sid(16);
 
 -- e20 (c2): пропуски подряд и тишина — не должен попасть к c1.
 select pg_temp.mark(20, pg_temp.les(20, -5), 'absent');
@@ -242,19 +264,25 @@ select is((select reasons from rr where student_id = pg_temp.sid(11)), array['go
 select is((select reasons from rr where student_id = pg_temp.sid(12)), array['gone_quiet'],
   'Свой статус без присутствия — не визит (is_present, 0055)');
 select is_empty($$ select 1 from rr where student_id = pg_temp.sid(13) $$, 'Архивный ученик — не сигнал');
+select is_empty($$ select 1 from rr where student_id = pg_temp.sid(14) $$,
+  'Пакет закончился 200 дней назад, платит разово — не «не продлил»');
+select is((select reasons from rr where student_id = pg_temp.sid(15)), array['not_renewed'],
+  'Абонемент истёк, списание с него в окне — not_renewed');
+select is_empty($$ select 1 from rr where student_id = pg_temp.sid(16) $$, 'Ученик на паузе — не сигнал');
+select is_empty($$ select 1 from rr where student_id = pg_temp.sid(17) $$, 'Ребёнок без отметок — не сигнал');
 select is_empty($$ select 1 from rr where student_id = '01210000-0000-0000-0000-000000000e20' $$,
   'Ребёнок другого центра не попадает в список');
 
 
 -- 5. Итоги и порядок ------------------------------------------------------------------------------------
 
-select is((select (j ->> 'total')::int from r), 7, 'Всего: e01, e03, e04, e05, e10, e11, e12');
+select is((select (j ->> 'total')::int from r), 8, 'Всего: e01, e03, e04, e05, e10, e11, e12, e15');
 select is((select j -> 'by_reason' from r),
-  '{"absences": 1, "gone_quiet": 4, "not_renewed": 2}'::jsonb, 'Счётчики по причинам считает база');
+  '{"absences": 1, "gone_quiet": 4, "not_renewed": 3}'::jsonb, 'Счётчики по причинам считает база');
 select is((select student_id from rr where ord = 1), pg_temp.sid(1), 'Пропуски — первыми');
 select is((select jsonb_array_length(public.students_at_risk(2) -> 'top')), 2, 'p_top режет только top');
-select is((select (public.students_at_risk(2) ->> 'total')::int), 7, '…но не total');
-select is((select jsonb_array_length(public.students_at_risk(1000) -> 'top')), 7, 'p_top больше 50 приводится к 50');
+select is((select (public.students_at_risk(2) ->> 'total')::int), 8, '…но не total');
+select is((select jsonb_array_length(public.students_at_risk(1000) -> 'top')), 8, 'Огромный p_top не ломает выдачу (потолок 50)');
 select is((select jsonb_array_length(public.students_at_risk(-1) -> 'top')), 0, 'Отрицательный p_top — пустой top');
 
 select tests_claims('01210000-0000-0000-0000-0000000000a6', '01210000-0000-0000-0000-0000000000c2');
@@ -297,6 +325,11 @@ select is((select handoff_reason from public.receptionist_chats where id = (sele
   'Возврат ИИ сбрасывает причину');
 select lives_ok($q$ select public.receptionist_take((select id from chat)) $q$,
   '«Взять разговор» без причины не падает на check');
+select tests_claims(null, null);
+select throws_ok(
+  $q$ update public.receptionist_chats set handoff_reason = null where id = (select id from chat) $q$,
+  '23514', null, 'У переданного разговора причина обязательна (check строгий)');
+select tests_claims('01210000-0000-0000-0000-0000000000a2', '01210000-0000-0000-0000-0000000000c1');
 select is((select handoff_reason from public.receptionist_chats where id = (select id from chat)), 'staff',
   'Взял сотрудник — причина staff');
 
@@ -310,6 +343,11 @@ select is(
 
 select tests_claims('01210000-0000-0000-0000-0000000000a2', '01210000-0000-0000-0000-0000000000c1');
 select public.receptionist_return((select id from chat));
+select lives_ok($q$ select public.receptionist_reply((select id from chat), 'Здравствуйте!') $q$,
+  'Ответ сотрудника в разговоре ИИ');
+select is((select handoff_reason from public.receptionist_chats where id = (select id from chat)), 'staff',
+  'Ответ сотрудника — причина staff');
+select public.receptionist_return((select id from chat));
 select tests_claims(null, null);
 select is(public.receptionist_handoff(7001210, 'drop table'), true, 'Неизвестная причина не бросает');
 select is((select handoff_reason from public.receptionist_chats where id = (select id from chat)), 'unsure',
@@ -321,6 +359,11 @@ select tests_claims(null, null);
 select throws_ok(
   $q$ update public.receptionist_chats set handoff_reason = 'complaint' where id = (select id from chat) $q$,
   '23514', null, 'Причина у разговора, который ведёт ИИ, — нарушение формы (check)');
+select lives_ok(
+  $q$ update public.receptionist_chats set state = 'closed' where id = (select id from chat) $q$,
+  'Закрытие сбрасывает причину триггером — check не мешает');
+select is((select handoff_reason from public.receptionist_chats where id = (select id from chat)), null,
+  'У закрытого разговора причины нет');
 
 select * from finish();
 rollback;

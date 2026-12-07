@@ -17,8 +17,11 @@
 --         check_absent_streak 0071; длина серии не ограничена сверху).
 --       gone_quiet — последний визит (attendance.is_present, 0055) старше
 --         14 дней или визитов в окне нет; будущего занятия нет.
---       not_renewed — был абонемент (включая архивный, кроме cancelled);
---         живого (active/frozen, не в архиве) нет; будущего занятия нет.
+--       not_renewed — был абонемент в окне (включая архивный, кроме
+--         cancelled): списание с него за 90 дней или ends_at не раньше чем
+--         90 дней назад; живого (active/frozen, не в архиве) нет; будущего
+--         занятия нет. Пакет годичной давности при разовой оплате — не
+--         «не продлил» (ревью SQL п.5).
 --         Исчерпанный пакет с ends_at впереди — тоже сигнал.
 --       Заморожен сегодня (subscription_state_unchecked = frozen) — ребёнок
 --       исключается из всех трёх правил.
@@ -31,7 +34,8 @@
 --       справочником receptionist_handoff_reasons (бейдж читает регистратор:
 --       у events политика только owner/admin). Жизненный цикл — в триггере
 --       перехода: вход в handed_off без причины — 'staff' (take/reply), выход —
---       NULL. Check: причина только у handed_off.
+--       NULL. Check строгий: причина есть ровно у handed_off; переданные до
+--       0121 заполняются из последнего события (ревью SQL п.4).
 --   Р5. receptionist_handoff_internal: неизвестный код → 'unsure' (вызов идёт
 --       после ответа родителю — не бросать). Жалоба в уже переданном чате
 --       повышает причину до complaint одним событием.
@@ -69,9 +73,24 @@ grant select on table public.receptionist_handoff_reasons to authenticated;
 
 alter table public.receptionist_chats
   add column if not exists handoff_reason text references public.receptionist_handoff_reasons (code);
+-- Переданные до 0121 — причина из последнего события, иначе «попросил
+-- человека» (так их и описывало уведомление). Без сессии гард readonly
+-- не вмешивается; триггер перехода — только на update of state.
+update public.receptionist_chats c
+   set handoff_reason = coalesce(
+         (select r.code
+            from public.events e
+            join public.receptionist_handoff_reasons r on r.code = e.payload ->> 'reason'
+           where e.type = 'receptionist.handoff'
+             and e.center_id = c.center_id
+             and e.payload ->> 'receptionist_chat_id' = c.id::text
+           order by e.id desc limit 1),
+         'asked')
+ where c.state = 'handed_off' and c.handoff_reason is null;
+
 alter table public.receptionist_chats drop constraint if exists receptionist_chats_reason_shape;
 alter table public.receptionist_chats add constraint receptionist_chats_reason_shape
-  check (handoff_reason is null or state = 'handed_off');
+  check ((state = 'handed_off') = (handoff_reason is not null));
 create index if not exists receptionist_chats_reason_idx on public.receptionist_chats (handoff_reason);
 
 
@@ -165,7 +184,7 @@ begin
   ),
   -- Живые отметки за окно, свежие первыми (Р2).
   marks as materialized (
-    select a.student_id, l.id as lesson_id, l.starts_at, a.counts_absence, a.is_present,
+    select a.student_id, l.id as lesson_id, l.starts_at, a.counts_absence, a.is_present, a.subscription_id,
            row_number() over (partition by a.student_id order by l.starts_at desc, l.id desc) as rn
       from public.attendance a
       join public.lessons l on l.id = a.lesson_id and l.center_id = v_center
@@ -207,7 +226,9 @@ begin
      group by p.student_id
   ),
   subs as materialized (
-    select s.student_id, s.deleted_at, public.subscription_state_unchecked(s.id) as state
+    select s.student_id, s.deleted_at, public.subscription_state_unchecked(s.id) as state,
+           (s.ends_at >= public.center_today(v_center) - 90
+            or exists (select 1 from marks m where m.subscription_id = s.id)) as recent
       from public.subscriptions s
      where s.center_id = v_center and s.student_id in (select id from st)
   ),
@@ -215,7 +236,7 @@ begin
     select x.student_id,
            bool_or(x.state = 'frozen' and x.deleted_at is null)                as frozen,
            bool_or(x.state in ('active', 'frozen') and x.deleted_at is null)   as live,
-           bool_or(x.state <> 'cancelled')                                     as had
+           bool_or(x.state <> 'cancelled' and x.recent)                        as had
       from subs x
      group by x.student_id
   ),
