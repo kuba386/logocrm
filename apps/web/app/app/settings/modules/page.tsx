@@ -33,6 +33,11 @@ const PLAN_MODULES = [
     title: 'ИИ-помощник',
     description: 'Голосовые заметки к занятию и вопросы ассистенту. Объём — по лимитам тарифа.',
   },
+  {
+    code: 'ai_admin',
+    title: 'ИИ-администратор',
+    description: 'Отвечает родителям в Telegram, предлагает свободное время и оформляет заявку; непонятное передаёт вам.',
+  },
 ] as const
 
 function formatDay(iso: string): string {

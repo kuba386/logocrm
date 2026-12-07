@@ -136,6 +136,27 @@ export const studentsImportedSchema = z.object({
 })
 export type StudentsImported = z.infer<typeof studentsImportedSchema>
 
+/** 0119: ИИ-администратор передал разговор сотруднику — стойке, без текста переписки. */
+export const receptionistHandoffSchema = z.object({
+  type: z.literal('receptionist.handoff'),
+  payload: z.object({
+    center_id: z.string().uuid(),
+    receptionist_chat_id: z.string().uuid(),
+    reason: z.string().max(32).optional(),
+  }),
+})
+export type ReceptionistHandoff = z.infer<typeof receptionistHandoffSchema>
+
+/** 0119: родитель написал в разговор, который ведёт сотрудник (не чаще раза в 15 минут). */
+export const receptionistParentMessageSchema = z.object({
+  type: z.literal('receptionist.parent_message'),
+  payload: z.object({
+    center_id: z.string().uuid(),
+    receptionist_chat_id: z.string().uuid(),
+  }),
+})
+export type ReceptionistParentMessage = z.infer<typeof receptionistParentMessageSchema>
+
 export const studentArchivedSchema = z.object({
   type: z.literal('student.archived'),
   payload: z.object({
@@ -1220,6 +1241,8 @@ export const appEventSchema = z.discriminatedUnion('type', [
   payerCreatedSchema,
   studentCreatedSchema,
   studentsImportedSchema,
+  receptionistHandoffSchema,
+  receptionistParentMessageSchema,
   studentArchivedSchema,
   studentRestoredSchema,
   lessonCreatedSchema,

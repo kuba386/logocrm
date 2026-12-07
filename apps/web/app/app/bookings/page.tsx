@@ -17,6 +17,7 @@ import { isFrontDesk } from '@/lib/roles'
 import { cn } from '@/lib/utils'
 import { centerTimeZone, formatInTimeZone, isoDayInZone } from '@/lib/timezone'
 import { BookingQueueRow } from './queue-row'
+import { ReceptionistChatActions } from './chat-actions'
 import { WaitlistRow } from './waitlist-row'
 
 export const metadata = { title: 'Заявки с сайта — LogoCRM' }
@@ -60,10 +61,11 @@ const UUID = /^[0-9a-f-]{36}$/i
 export default async function BookingsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ tab?: string; service?: string; teacher?: string }>
+  searchParams: Promise<{ tab?: string; service?: string; teacher?: string; chat?: string }>
 }) {
   const params = await searchParams
-  const tab = params.tab === 'waitlist' ? 'waitlist' : 'requests'
+  const tab = params.tab === 'waitlist' ? 'waitlist' : params.tab === 'chats' ? 'chats' : 'requests'
+  const chatParam = params.chat && UUID.test(params.chat) ? params.chat : ''
   const serviceFilter = params.service && UUID.test(params.service) ? params.service : ''
   const teacherFilter = params.teacher && UUID.test(params.teacher) ? params.teacher : ''
 
@@ -107,11 +109,31 @@ export default async function BookingsPage({
     supabase.from('services').select('id, name, kind, deleted_at').order('name'),
   ])
 
+  // 0119: «Чаты ИИ» — разговоры ИИ-администратора, которые не закрыты.
+  const { data: chats } = await supabase
+    .from('receptionist_chats')
+    .select('id, state, last_message_at, booking_request_id')
+    .neq('state', 'closed')
+    .order('last_message_at', { ascending: false })
+    .limit(50)
+  const selectedChat = (chats ?? []).find((c) => c.id === chatParam) ?? (tab === 'chats' ? (chats ?? [])[0] : undefined)
+  const { data: chatMessages } = selectedChat
+    ? await supabase
+        .from('receptionist_messages')
+        .select('id, role, text, created_at, redacted_at')
+        .eq('receptionist_chat_id', selectedChat.id)
+        .order('created_at')
+        .limit(200)
+    : { data: null }
+
   const teacherNames = new Map((teachers ?? []).map((tc) => [tc.id, tc.full_name]))
   const serviceNames = new Map((services ?? []).map((s) => [s.id, s.name]))
   const tabs = [
     { key: 'requests', label: t('bookingQueue', 'tabRequests'), count: rows?.length ?? 0, href: '/app/bookings' },
     { key: 'waitlist', label: t('bookingQueue', 'tabWaitlist'), count: waitCount ?? 0, href: '/app/bookings?tab=waitlist' },
+    ...((chats ?? []).length > 0 || tab === 'chats'
+      ? [{ key: 'chats', label: 'Чаты ИИ', count: (chats ?? []).filter((c) => c.state === 'handed_off').length, href: '/app/bookings?tab=chats' }]
+      : []),
   ]
 
   return (
@@ -121,7 +143,7 @@ export default async function BookingsPage({
         description={tab === 'waitlist' ? t('bookingQueue', 'waitlistDescription') : t('bookingQueue', 'description')}
       />
 
-      <nav aria-label={t('bookingQueue', 'title')} className="flex gap-2">
+      <nav aria-label={t('bookingQueue', 'title')} className="flex flex-wrap gap-2">
         {tabs.map((item) => (
           <Link
             key={item.key}
@@ -140,7 +162,63 @@ export default async function BookingsPage({
         ))}
       </nav>
 
-      {tab === 'requests' ? (
+      {tab === 'chats' ? (
+        <div className="grid gap-4 lg:grid-cols-[18rem_1fr]">
+          <Card>
+            <CardContent className="space-y-1 pt-6">
+              {(chats ?? []).length === 0 ? (
+                <p className="text-sm text-muted-foreground">
+                  Разговоров пока нет. Ссылка на ИИ-помощника — в «Настройки → Онлайн-запись».
+                </p>
+              ) : (
+                (chats ?? []).map((c) => (
+                  <Link
+                    key={c.id}
+                    href={`/app/bookings?tab=chats&chat=${c.id}`}
+                    aria-current={selectedChat?.id === c.id ? 'page' : undefined}
+                    className={cn(
+                      'flex min-h-11 items-center justify-between gap-2 rounded-md px-3 text-sm',
+                      selectedChat?.id === c.id ? 'bg-accent font-medium' : 'hover:bg-accent',
+                    )}
+                  >
+                    <span>{formatInTimeZone(c.last_message_at, timezone, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</span>
+                    <span className={cn('text-xs', c.state === 'handed_off' ? 'text-warning' : 'text-muted-foreground')}>
+                      {c.state === 'handed_off' ? 'ждёт сотрудника' : 'ведёт ИИ'}
+                    </span>
+                  </Link>
+                ))
+              )}
+            </CardContent>
+          </Card>
+          {selectedChat ? (
+            <Card>
+              <CardContent className="space-y-4 pt-6">
+                <ol className="space-y-2" aria-label="Переписка">
+                  {(chatMessages ?? []).map((m) => (
+                    <li
+                      key={m.id}
+                      className={cn(
+                        'max-w-[85%] rounded-lg px-3 py-2 text-sm',
+                        m.role === 'parent' ? 'bg-muted' : 'ml-auto bg-primary/10',
+                      )}
+                    >
+                      <span className="block text-xs text-muted-foreground">
+                        {m.role === 'parent' ? 'Родитель' : m.role === 'bot' ? 'ИИ-помощник' : 'Администратор'} ·{' '}
+                        {formatInTimeZone(m.created_at, timezone, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}
+                      </span>
+                      <span className="whitespace-pre-line break-words">{m.text ?? 'Текст удалён через 90 дней'}</span>
+                    </li>
+                  ))}
+                </ol>
+                {selectedChat.booking_request_id ? (
+                  <p className="text-sm text-muted-foreground">Из этого разговора создана заявка — она во вкладке «Заявки».</p>
+                ) : null}
+                <ReceptionistChatActions chatId={selectedChat.id} state={selectedChat.state as 'active' | 'handed_off'} />
+              </CardContent>
+            </Card>
+          ) : null}
+        </div>
+      ) : tab === 'requests' ? (
         <Card>
           <CardContent className="pt-6">
             {error ? (

@@ -4195,6 +4195,240 @@ export type Database = {
           },
         ]
       }
+      receptionist_chat_links: {
+        Row: {
+          center_id: string
+          closed_at: string | null
+          created_at: string
+          receptionist_chat_id: string
+          telegram_chat_id: number
+        }
+        Insert: {
+          center_id: string
+          closed_at?: string | null
+          created_at?: string
+          receptionist_chat_id: string
+          telegram_chat_id: number
+        }
+        Update: {
+          center_id?: string
+          closed_at?: string | null
+          created_at?: string
+          receptionist_chat_id?: string
+          telegram_chat_id?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "receptionist_chat_links_center_id_fkey"
+            columns: ["center_id"]
+            isOneToOne: false
+            referencedRelation: "centers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "receptionist_chat_links_chat_fk"
+            columns: ["receptionist_chat_id", "center_id"]
+            isOneToOne: false
+            referencedRelation: "receptionist_chats"
+            referencedColumns: ["id", "center_id"]
+          },
+        ]
+      }
+      receptionist_chat_states: {
+        Row: {
+          code: string
+          sort: number
+          title: string
+        }
+        Insert: {
+          code: string
+          sort: number
+          title: string
+        }
+        Update: {
+          code?: string
+          sort?: number
+          title?: string
+        }
+        Relationships: []
+      }
+      receptionist_chats: {
+        Row: {
+          booking_request_id: string | null
+          center_id: string
+          closed_at: string | null
+          consent_at: string
+          created_at: string
+          deleted_at: string | null
+          handed_off_at: string | null
+          id: string
+          last_message_at: string
+          state: string
+          updated_at: string
+        }
+        Insert: {
+          booking_request_id?: string | null
+          center_id: string
+          closed_at?: string | null
+          consent_at?: string
+          created_at?: string
+          deleted_at?: string | null
+          handed_off_at?: string | null
+          id?: string
+          last_message_at?: string
+          state?: string
+          updated_at?: string
+        }
+        Update: {
+          booking_request_id?: string | null
+          center_id?: string
+          closed_at?: string | null
+          consent_at?: string
+          created_at?: string
+          deleted_at?: string | null
+          handed_off_at?: string | null
+          id?: string
+          last_message_at?: string
+          state?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "receptionist_chats_booking_request_id_fkey"
+            columns: ["booking_request_id"]
+            isOneToOne: false
+            referencedRelation: "booking_requests"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "receptionist_chats_center_id_fkey"
+            columns: ["center_id"]
+            isOneToOne: false
+            referencedRelation: "centers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "receptionist_chats_state_fkey"
+            columns: ["state"]
+            isOneToOne: false
+            referencedRelation: "receptionist_chat_states"
+            referencedColumns: ["code"]
+          },
+        ]
+      }
+      receptionist_messages: {
+        Row: {
+          center_id: string
+          created_at: string
+          created_by: string | null
+          delivered_at: string | null
+          delivery_attempts: number
+          delivery_claimed_at: string | null
+          delivery_failed_at: string | null
+          id: string
+          intent: string | null
+          receptionist_chat_id: string
+          redacted_at: string | null
+          role: string
+          text: string | null
+          tg_message_id: number | null
+        }
+        Insert: {
+          center_id: string
+          created_at?: string
+          created_by?: string | null
+          delivered_at?: string | null
+          delivery_attempts?: number
+          delivery_claimed_at?: string | null
+          delivery_failed_at?: string | null
+          id?: string
+          intent?: string | null
+          receptionist_chat_id: string
+          redacted_at?: string | null
+          role: string
+          text?: string | null
+          tg_message_id?: number | null
+        }
+        Update: {
+          center_id?: string
+          created_at?: string
+          created_by?: string | null
+          delivered_at?: string | null
+          delivery_attempts?: number
+          delivery_claimed_at?: string | null
+          delivery_failed_at?: string | null
+          id?: string
+          intent?: string | null
+          receptionist_chat_id?: string
+          redacted_at?: string | null
+          role?: string
+          text?: string | null
+          tg_message_id?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "receptionist_messages_chat_fk"
+            columns: ["receptionist_chat_id", "center_id"]
+            isOneToOne: false
+            referencedRelation: "receptionist_chats"
+            referencedColumns: ["id", "center_id"]
+          },
+        ]
+      }
+      receptionist_turns: {
+        Row: {
+          center_id: string
+          cost_tiyin: number
+          created_at: string
+          finished_at: string | null
+          id: string
+          model: string | null
+          receptionist_chat_id: string
+          status: string
+          tokens_in: number
+          tokens_out: number
+        }
+        Insert: {
+          center_id: string
+          cost_tiyin?: number
+          created_at?: string
+          finished_at?: string | null
+          id?: string
+          model?: string | null
+          receptionist_chat_id: string
+          status?: string
+          tokens_in?: number
+          tokens_out?: number
+        }
+        Update: {
+          center_id?: string
+          cost_tiyin?: number
+          created_at?: string
+          finished_at?: string | null
+          id?: string
+          model?: string | null
+          receptionist_chat_id?: string
+          status?: string
+          tokens_in?: number
+          tokens_out?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "receptionist_turns_center_id_fkey"
+            columns: ["center_id"]
+            isOneToOne: false
+            referencedRelation: "centers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "receptionist_turns_chat_fk"
+            columns: ["receptionist_chat_id", "center_id"]
+            isOneToOne: false
+            referencedRelation: "receptionist_chats"
+            referencedColumns: ["id", "center_id"]
+          },
+        ]
+      }
       referral_targets: {
         Row: {
           code: string
@@ -4425,6 +4659,7 @@ export type Database = {
           is_active: boolean
           kind: string
           name: string
+          show_price_to_clients: boolean
           updated_at: string
         }
         Insert: {
@@ -4439,6 +4674,7 @@ export type Database = {
           is_active?: boolean
           kind?: string
           name: string
+          show_price_to_clients?: boolean
           updated_at?: string
         }
         Update: {
@@ -4453,6 +4689,7 @@ export type Database = {
           is_active?: boolean
           kind?: string
           name?: string
+          show_price_to_clients?: boolean
           updated_at?: string
         }
         Relationships: [
@@ -7613,6 +7850,141 @@ export type Database = {
         Args: { p_subscription_id: string }
         Returns: undefined
       }
+      receptionist_assert_bot: { Args: { p_chat: number }; Returns: undefined }
+      receptionist_available: { Args: { p_center: string }; Returns: boolean }
+      receptionist_begin: {
+        Args: { p_chat: number; p_text: string; p_tg_message_id: number }
+        Returns: Json
+      }
+      receptionist_book: {
+        Args: {
+          p_chat: number
+          p_child: string
+          p_parent: string
+          p_phone: string
+          p_service: string
+          p_starts_at: string
+          p_teacher: string
+        }
+        Returns: string
+      }
+      receptionist_consent: {
+        Args: { p_chat: number; p_slug: string }
+        Returns: Json
+      }
+      receptionist_finish: {
+        Args: {
+          p_intent?: string
+          p_model?: string
+          p_reply: string
+          p_tokens_in?: number
+          p_tokens_out?: number
+          p_turn: string
+          p_used_model?: boolean
+        }
+        Returns: boolean
+      }
+      receptionist_handoff: {
+        Args: { p_chat: number; p_reason?: string }
+        Returns: boolean
+      }
+      receptionist_handoff_internal: {
+        Args: {
+          p_chat: Database["public"]["Tables"]["receptionist_chats"]["Row"]
+          p_reason: string
+        }
+        Returns: undefined
+      }
+      receptionist_live_chat: {
+        Args: { p_chat: number }
+        Returns: {
+          booking_request_id: string | null
+          center_id: string
+          closed_at: string | null
+          consent_at: string
+          created_at: string
+          deleted_at: string | null
+          handed_off_at: string | null
+          id: string
+          last_message_at: string
+          state: string
+          updated_at: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "receptionist_chats"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      receptionist_open: {
+        Args: { p_chat: number; p_slug: string }
+        Returns: Json
+      }
+      receptionist_outbox_claim: {
+        Args: never
+        Returns: {
+          message_id: string
+          telegram_chat_id: number
+          text: string
+        }[]
+      }
+      receptionist_outbox_done: {
+        Args: { p_message: string }
+        Returns: undefined
+      }
+      receptionist_prices: {
+        Args: { p_chat: number }
+        Returns: {
+          name: string
+          price: string
+          service_id: string
+        }[]
+      }
+      receptionist_redact: { Args: never; Returns: number }
+      receptionist_reply: {
+        Args: { p_chat: string; p_text: string }
+        Returns: string
+      }
+      receptionist_return: { Args: { p_chat: string }; Returns: undefined }
+      receptionist_slots: {
+        Args: {
+          p_chat: number
+          p_days?: number
+          p_from?: string
+          p_service: string
+          p_teacher: string
+        }
+        Returns: {
+          ends_at: string
+          starts_at: string
+          teacher_id: string
+        }[]
+      }
+      receptionist_staff_chat: {
+        Args: { p_chat: string }
+        Returns: {
+          booking_request_id: string | null
+          center_id: string
+          closed_at: string | null
+          consent_at: string
+          created_at: string
+          deleted_at: string | null
+          handed_off_at: string | null
+          id: string
+          last_message_at: string
+          state: string
+          updated_at: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "receptionist_chats"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      receptionist_stop: { Args: { p_chat: number }; Returns: boolean }
+      receptionist_take: { Args: { p_chat: string }; Returns: undefined }
       record_cash_count: {
         Args: {
           p_comment?: string

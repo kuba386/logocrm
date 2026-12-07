@@ -105,3 +105,4 @@ export {
   type StudentImportField,
   type StudentImportRow,
 } from './student-import'
+export * from './receptionist'
