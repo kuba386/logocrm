@@ -7019,6 +7019,11 @@ export type Database = {
       }
       has_feature: { Args: { p_feature: string }; Returns: boolean }
       has_module: { Args: { p_code: string }; Returns: boolean }
+      import_name_key: { Args: { p: string }; Returns: string }
+      import_students: {
+        Args: { p_dry_run?: boolean; p_funnel_stage?: string; p_rows: Json }
+        Returns: Json
+      }
       installment_plans_cancel_live: {
         Args: { p_subscription_id: string }
         Returns: number

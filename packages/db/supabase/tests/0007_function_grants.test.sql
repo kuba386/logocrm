@@ -213,7 +213,9 @@ from unnest(array[
   'public.module_available(uuid,text)',
   'public.module_min_plan_name(text)',
   'public.module_denied_text(uuid,text)',
-  'public.center_module_overrides_immutable()'
+  'public.center_module_overrides_immutable()',
+  -- 0118: ключ сравнения ФИО импорта — без грантов.
+  'public.import_name_key(text)'
 ]) as func,
 unnest(array['public', 'anon', 'authenticated']) as role_name;
 
@@ -544,6 +546,7 @@ select set_eq(
     ('has_module(text)'),
     ('module_visible(text)'),
     ('module_state()'),
+    ('import_students(jsonb,boolean,text)'),
     ('set_center_module(text,boolean)'),
     ('set_center_kind(text)'),
     -- 0105: отработки.

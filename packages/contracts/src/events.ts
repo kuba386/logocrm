@@ -126,6 +126,16 @@ export const studentCreatedSchema = z.object({
 })
 export type StudentCreated = z.infer<typeof studentCreatedSchema>
 
+/** 0118: импорт учеников файлом — одно событие на боевую пачку, без ПД. */
+export const studentsImportedSchema = z.object({
+  type: z.literal('students.imported'),
+  payload: z.object({
+    center_id: z.string().uuid(),
+    created: z.number().int().positive(),
+  }),
+})
+export type StudentsImported = z.infer<typeof studentsImportedSchema>
+
 export const studentArchivedSchema = z.object({
   type: z.literal('student.archived'),
   payload: z.object({
@@ -1209,6 +1219,7 @@ export const appEventSchema = z.discriminatedUnion('type', [
   invitationCreatedSchema,
   payerCreatedSchema,
   studentCreatedSchema,
+  studentsImportedSchema,
   studentArchivedSchema,
   studentRestoredSchema,
   lessonCreatedSchema,

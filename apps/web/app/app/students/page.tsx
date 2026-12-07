@@ -1,3 +1,4 @@
+import { ImportStudentsDialog } from './import/import-students-dialog'
 import { redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
 import { getSessionUser, getMyRole } from '@/lib/session'
@@ -170,7 +171,14 @@ export default async function StudentsPage() {
               ? 'ФИО, статус, специалист и плательщик — без заметок.'
               : 'Здесь дети, закреплённые за вами.'
         }`}
-        actions={frontDesk ? <AddStudentDialog teachers={teacherOptions} /> : null}
+        actions={
+          frontDesk ? (
+            <div className="flex flex-wrap gap-2">
+              <ImportStudentsDialog />
+              <AddStudentDialog teachers={teacherOptions} />
+            </div>
+          ) : null
+        }
       />
 
       <Card>
