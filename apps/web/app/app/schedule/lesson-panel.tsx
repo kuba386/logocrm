@@ -35,6 +35,8 @@ export type LessonView = {
   endsAt: string
   status: string
   title: string
+  /** Кто ведёт фактически: замена, если есть, — колонка в виде «День». */
+  teacherId: string
   teacherName: string
   roomName: string | null
   seriesId: string | null
