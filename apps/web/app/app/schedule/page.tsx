@@ -7,9 +7,9 @@ import { Card, CardContent, CardDescription, CardHeader } from '@/components/ui/
 import { PageHeader } from '@/components/ui/page-header'
 import { PeriodNav } from '@/components/ui/period-nav'
 import { DEFAULT_TIME_ZONE, centerTimeZone, addDays, isoDayInZone, startOfWeek, formatInTimeZone } from '@/lib/timezone'
-import { WEEKDAY_LABELS } from '@/lib/schedule'
+import { CROWDED_LANES, WEEKDAY_LABELS, maxLanes } from '@/lib/schedule'
 import { CreateLessonDialog } from './create-dialog'
-import { WeekGrid, type DayColumn } from './week-grid'
+import { WeekGrid, type DayColumn, type ScheduleView } from './week-grid'
 import type { LessonView } from './lesson-panel'
 import { ScheduleFilters } from './filters'
 import { SavedFilters } from '../saved-filters/saved-filters'
@@ -26,7 +26,7 @@ export const metadata = { title: 'Расписание — LogoCRM' }
 export default async function SchedulePage({
   searchParams,
 }: {
-  searchParams: Promise<{ week?: string; teacher?: string; room?: string }>
+  searchParams: Promise<{ week?: string; teacher?: string; room?: string; view?: string }>
 }) {
   const params = await searchParams
   const supabase = await createClient()
@@ -121,6 +121,7 @@ export default async function SchedulePage({
       endsAt: row.ends_at,
       status: row.status,
       title,
+      teacherId: effectiveTeacher,
       teacherName:
         (teacherNames.get(effectiveTeacher) ?? '—') +
         (row.substitute_teacher_id ? ' (замена)' : ''),
@@ -148,8 +149,14 @@ export default async function SchedulePage({
   // Фильтр живёт в адресе и переживает смену недели: раньше стрелки сбрасывали
   // специалиста и кабинет. Неделя в сохранённый набор не входит (0094).
   const currentFilter = pickSavedFilterParams('schedule', params)
-  const weekHref = (week: string) =>
-    `/app/schedule?${new URLSearchParams({ week, ...currentFilter }).toString()}`
+  // Вид на широком экране: явный ?view= или «день», если неделя тесная —
+  // 4 и больше занятий разом делят колонку дня на нечитаемые полоски.
+  const explicitView = params.view === 'day' || params.view === 'week' ? params.view : null
+  const crowded = days.some((d) => maxLanes(lessons.filter((l) => l.day === d.day)) >= CROWDED_LANES)
+  const view: ScheduleView = explicitView ?? (crowded ? 'day' : 'week')
+  const scheduleHref = (week: string, v: ScheduleView | null = explicitView) =>
+    `/app/schedule?${new URLSearchParams({ week, ...currentFilter, ...(v ? { view: v } : {}) }).toString()}`
+  const weekHref = (week: string) => scheduleHref(week)
   const weekLabel =
     formatInTimeZone(`${weekStart}T12:00:00Z`, timeZone, { day: 'numeric', month: 'short' }) +
     ' – ' +
@@ -222,6 +229,8 @@ export default async function SchedulePage({
         </CardHeader>
         <CardContent className="px-3 sm:px-6">
           <WeekGrid
+            view={view}
+            viewHrefs={{ day: scheduleHref(weekStart, 'day'), week: scheduleHref(weekStart, 'week') }}
             days={days}
             lessons={lessons}
             timeZone={timeZone}

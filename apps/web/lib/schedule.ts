@@ -84,3 +84,24 @@ export function overlapLanes(
 
   return result
 }
+
+/**
+ * Сколько занятий идёт разом в самый тесный момент — по дорожкам overlapLanes.
+ * Дорожки считаются внутри одного дня: занятия разных дней не пересекаются.
+ */
+export function maxLanes(items: { id: string; startsAt: string; endsAt: string }[]): number {
+  let max = 0
+  for (const { lanes } of overlapLanes(items).values()) max = Math.max(max, lanes)
+  return max
+}
+
+/**
+ * С какого числа одновременных занятий неделя на широком экране нечитаема:
+ * колонка дня (~140–200px) делится на дорожки, и при 4 и больше карточка
+ * уже ~50px — видно «09:0…» (прод, 8.12.2026: медиана 55px). Тогда по
+ * умолчанию открывается день с колонками по специалистам.
+ */
+export const CROWDED_LANES = 4
+
+/** Минимальная ширина карточки в неделе: дальше колонка растёт, сетка листается вбок. */
+export const WEEK_CARD_MIN_WIDTH = 112
