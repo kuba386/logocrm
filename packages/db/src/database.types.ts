@@ -4460,6 +4460,42 @@ export type Database = {
           },
         ]
       }
+      receptionist_unanswered_sent: {
+        Row: {
+          center_id: string
+          message_id: string
+          receptionist_chat_id: string
+          sent_at: string
+        }
+        Insert: {
+          center_id: string
+          message_id: string
+          receptionist_chat_id: string
+          sent_at?: string
+        }
+        Update: {
+          center_id?: string
+          message_id?: string
+          receptionist_chat_id?: string
+          sent_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "receptionist_unanswered_sent_chat_fk"
+            columns: ["receptionist_chat_id", "center_id"]
+            isOneToOne: false
+            referencedRelation: "receptionist_chats"
+            referencedColumns: ["id", "center_id"]
+          },
+          {
+            foreignKeyName: "receptionist_unanswered_sent_message_fk"
+            columns: ["message_id", "receptionist_chat_id", "center_id"]
+            isOneToOne: false
+            referencedRelation: "receptionist_messages"
+            referencedColumns: ["id", "receptionist_chat_id", "center_id"]
+          },
+        ]
+      }
       referral_targets: {
         Row: {
           code: string
@@ -6840,6 +6876,10 @@ export type Database = {
         Args: { p_center_id: string }
         Returns: number
       }
+      center_ai_receptionist_used: {
+        Args: { p_center_id: string }
+        Returns: number
+      }
       center_deleted_by_platform: {
         Args: { p_center_id: string }
         Returns: boolean
@@ -7952,6 +7992,7 @@ export type Database = {
         Args: { p_chat: number; p_reason?: string }
         Returns: boolean
       }
+      receptionist_handoff_intents: { Args: never; Returns: string[] }
       receptionist_handoff_internal: {
         Args: {
           p_chat: Database["public"]["Tables"]["receptionist_chats"]["Row"]
@@ -8051,6 +8092,8 @@ export type Database = {
       }
       receptionist_stop: { Args: { p_chat: number }; Returns: boolean }
       receptionist_take: { Args: { p_chat: string }; Returns: undefined }
+      receptionist_unanswered: { Args: never; Returns: number }
+      receptionist_unanswered_at: { Args: { p_now: string }; Returns: number }
       record_cash_count: {
         Args: {
           p_comment?: string
