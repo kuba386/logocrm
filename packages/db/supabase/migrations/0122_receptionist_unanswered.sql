@@ -245,10 +245,12 @@ begin
   -- 0122 Р8: лимиты ИИ — действующие, как у гейтов (plan_limit: подарок
   -- модуля поверх тарифа получает лимит продаваемого тарифа). Ключа нет —
   -- явный 0: пропуск ключа экран прочитал бы как «без ограничения».
+  -- plan_limit на отсутствующем ключе отдаёт NULL (jsonb_typeof(NULL) <>
+  -- 'number' — не true), на нечисле — 23514; оба случая — 0.
   v_limits := v_p.limits;
   foreach v_key in array array['ai_notes_month', 'ai_questions_month', 'ai_receptionist_month'] loop
     begin
-      v_value := public.plan_limit(v_center, v_key);
+      v_value := coalesce(public.plan_limit(v_center, v_key), 0);
     exception when sqlstate '23514' then
       v_value := 0;
     end;
