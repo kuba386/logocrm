@@ -202,7 +202,7 @@ select ok(
          and e.payload ->> 'receptionist_chat_id' = '01220000-0000-0000-0000-0000000000e1'))),
   'A: пока ответа нет — стойке есть что доставить');
 select ok(
-  (select bool_and(m.text ~ 'ждёт ответа') from public.event_messages(
+  (select bool_and(m.message ~ 'ждёт ответа') from public.event_messages(
      (select e.id from public.events e where e.type = 'receptionist.unanswered'
          and e.payload ->> 'receptionist_chat_id' = '01220000-0000-0000-0000-0000000000e1')) m),
   'Текст уведомления — из шаблона 0122');
