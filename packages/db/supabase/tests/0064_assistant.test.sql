@@ -316,8 +316,8 @@ select set_eq(
   'center_limits: полный набор ключей, включая state из 0056 — переиздача не потеряла ничего');
 select set_eq(
   $$ select jsonb_object_keys(public.center_limits()->'usage') $$,
-  $$ values ('teachers'), ('students'), ('ai_notes_month'), ('ai_questions_month') $$,
-  'center_limits.usage — четыре счётчика');
+  $$ values ('teachers'), ('students'), ('ai_notes_month'), ('ai_questions_month'), ('ai_receptionist_month') $$,
+  'center_limits.usage — пять счётчиков (0122 добавил расход ИИ-администратора)');
 select is(
   ((public.center_limits())->'usage'->>'ai_questions_month')::int,
   (public.assistant_quota()->>'used')::int,

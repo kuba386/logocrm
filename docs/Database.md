@@ -2140,3 +2140,31 @@ error)` берёт ставку из `ai_model_rates()` (VALUES, тыйыны з
 - **Уведомления стойке**: `waitlist.created`; дайджест `waitlist.digest`
   (`waitlist_digest_at`, раз в день с 10 до 20 по часам центра,
   `waitlist_digest_runs`) — в `notification_schedules()`.
+
+## ИИ-администратор: «родитель ждёт ответа» и расход на экране тарифа (0122, этап 22)
+
+- **Напоминание стойке** — событие `receptionist.unanswered` (получатели —
+  `notification_front_desk_targets`, без текста переписки). Отбор —
+  `receptionist_unanswered_at(p_now)` (внутренняя, без грантов), запуск —
+  `receptionist_unanswered()` (только `bot_worker` без сессии), бот зовёт раз
+  в минуту.
+- **Ожидание** — сообщения родителя после последнего ответа в чате
+  `handed_off`. Ответ — сообщение сотрудника или бота, если оно не было
+  передачей: интенты `receptionist_handoff_intents()` и ответ бота перед
+  передачей ботом (`handoff_reason <> 'staff'`, `handed_off_at` не раньше
+  ответа) ответом не считаются. Отсчёт — 15 минут от
+  `greatest(первое сообщение ожидания, handed_off_at)`; сообщения ожидания —
+  не старше суток; местный час центра 8–20; только `center_writable`.
+- **Отметка** `receptionist_unanswered_sent` — первичный ключ `message_id`
+  (первое сообщение ожидания) = одно напоминание на ожидание. Составные FK
+  на чат и на сообщение того же чата и центра (`receptionist_messages`
+  получил unique `(id, receptionist_chat_id, center_id)`), `on delete
+  cascade`. Грантов и политик нет; вне экспорта; в
+  `readonly_guard_exempt_tables` (пишет воркер без сессии).
+- **Доставка** (`event_messages`) перепроверяет: чат всё ещё `handed_off`,
+  центр пишущий, сотрудник не ответил после сообщения из payload.
+- **`center_limits()`** — `usage.ai_receptionist_month`
+  (`center_ai_receptionist_used`: ходы `done` с `center_month_start`, тот же
+  счётчик, что у шлюза `receptionist_begin`, без резерва) и действующие
+  лимиты ИИ через `plan_limit` (подарок модуля поверх тарифа). Тариф без
+  ключа лимита — `0`, не исключение.

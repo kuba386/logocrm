@@ -20,6 +20,7 @@ import { rpc, RpcError } from './supabase.ts'
 import {
   ASK_PREFIX,
   deliverStaffReplies,
+  remindUnanswered,
   handleAskStart,
   handleReceptionistCallback,
   handleReceptionistContact,
@@ -226,6 +227,14 @@ setInterval(() => {
     console.error('Ответы сотрудников не доставлены', error)
   })
 }, 10_000)
+
+// «Родитель ждёт ответа 15 минут» (0122): раз в минуту — точнее порога
+// с запасом, а лишний прогон безвреден (одно событие на ожидание в базе).
+setInterval(() => {
+  void remindUnanswered().catch((error: unknown) => {
+    console.error('Напоминания о чатах без ответа не отправлены', error)
+  })
+}, 60_000)
 
 // Меню команд — вызов при каждом старте (перезапуски Railway обычны, вызов
 // идемпотентен). Только то, что реально печатают текстом — /start сюда же:

@@ -458,6 +458,7 @@
     "students": "Ученики",
     "aiNotes": "Голосовые резюме в месяц",
     "aiQuestions": "Вопросы ассистенту в месяц",
+    "aiReceptionist": "Ответы ИИ-администратора в Telegram в месяц",
     "usage": "{used} из {limit}",
     "usageUnlimited": "{used}, без ограничения",
     "unlimited": "без ограничения",
