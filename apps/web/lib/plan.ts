@@ -13,8 +13,9 @@ export type CenterLimits = {
   writable: boolean
   /** ok/expired/deleted/missing (0056 Р7) — центр может быть read-only по двум разным причинам. */
   state: 'ok' | 'expired' | 'deleted' | 'missing'
-  limits: { teachers: number; students: number; aiNotesMonth: number; aiQuestionsMonth: number }
-  usage: { teachers: number; students: number; aiNotesMonth: number; aiQuestionsMonth: number }
+  /** Лимиты ИИ — действующие, как у гейтов (0122: подарок модуля поверх тарифа не показывается нулём). */
+  limits: { teachers: number; students: number; aiNotesMonth: number; aiQuestionsMonth: number; aiReceptionistMonth: number }
+  usage: { teachers: number; students: number; aiNotesMonth: number; aiQuestionsMonth: number; aiReceptionistMonth: number }
   onboarding: { teacher: boolean; service: boolean; student: boolean; lesson: boolean; attendance: boolean }
 }
 
@@ -47,12 +48,15 @@ export function parseCenterLimits(json: unknown): CenterLimits | null {
       students: num(limits.students, -1),
       aiNotesMonth: num(limits.ai_notes_month, -1),
       aiQuestionsMonth: num(limits.ai_questions_month, -1),
+      // 0122: база всегда отдаёт ключ; старая база без него — 0, не «без ограничения».
+      aiReceptionistMonth: num(limits.ai_receptionist_month, 0),
     },
     usage: {
       teachers: num(usage.teachers),
       students: num(usage.students),
       aiNotesMonth: num(usage.ai_notes_month),
       aiQuestionsMonth: num(usage.ai_questions_month),
+      aiReceptionistMonth: num(usage.ai_receptionist_month),
     },
     onboarding: {
       teacher: bool(onboarding.teacher),

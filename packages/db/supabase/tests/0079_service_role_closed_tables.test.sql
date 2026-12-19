@@ -49,7 +49,7 @@ select is_empty(
         and a.grantee = 'service_role'::regrole $$,
   'Служебные таблицы планировщиков (0032, 0052, 0097, 0109), отработки (0105), дополнительные услуги типов (0106), часы и лист ожидания (0109) — пишут только функции; у service_role ни одной привилегии');
 
--- ИИ-администратор (0119, 0121): пишут только receptionist_*-RPC и триггеры.
+-- ИИ-администратор (0119, 0121, 0122): пишут только receptionist_*-RPC и триггеры.
 -- Связи с Telegram и ходы — без грантов вовсе (chat_id — не данные центра);
 -- чаты, переписка и справочники — только чтение для authenticated.
 select is_empty(
@@ -57,7 +57,8 @@ select is_empty(
        from pg_class c, aclexplode(coalesce(c.relacl, acldefault('r', c.relowner))) a
       where c.oid in ('public.receptionist_chats'::regclass, 'public.receptionist_chat_links'::regclass,
                       'public.receptionist_messages'::regclass, 'public.receptionist_turns'::regclass,
-                      'public.receptionist_chat_states'::regclass, 'public.receptionist_handoff_reasons'::regclass)
+                      'public.receptionist_chat_states'::regclass, 'public.receptionist_handoff_reasons'::regclass,
+                      'public.receptionist_unanswered_sent'::regclass)
         and a.grantee = 'service_role'::regrole $$,
   'ИИ-администратор (0119, 0121): у service_role ни одной привилегии на чаты, связи, переписку, ходы и справочники');
 
@@ -66,11 +67,13 @@ select is_empty(
        from pg_class c, aclexplode(coalesce(c.relacl, acldefault('r', c.relowner))) a
       where c.oid in ('public.receptionist_chats'::regclass, 'public.receptionist_chat_links'::regclass,
                       'public.receptionist_messages'::regclass, 'public.receptionist_turns'::regclass,
-                      'public.receptionist_chat_states'::regclass, 'public.receptionist_handoff_reasons'::regclass)
+                      'public.receptionist_chat_states'::regclass, 'public.receptionist_handoff_reasons'::regclass,
+                      'public.receptionist_unanswered_sent'::regclass)
         and a.grantee <> c.relowner
         and (a.privilege_type <> 'SELECT'
-             or c.oid in ('public.receptionist_chat_links'::regclass, 'public.receptionist_turns'::regclass)) $$,
-  'ИИ-администратор: никто, кроме владельца, не пишет; связи с Telegram и ходы не читает никто');
+             or c.oid in ('public.receptionist_chat_links'::regclass, 'public.receptionist_turns'::regclass,
+                          'public.receptionist_unanswered_sent'::regclass)) $$,
+  'ИИ-администратор: никто, кроме владельца, не пишет; связи с Telegram, ходы и отметки напоминаний (0122) не читает никто');
 
 select is_empty(
   $$ select c.oid::regclass::text || ' ' || a.grantee::regrole::text || ' ' || a.privilege_type

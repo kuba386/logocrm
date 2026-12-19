@@ -223,7 +223,11 @@ from unnest(array[
   'public.receptionist_available(uuid)',
   'public.receptionist_assert_bot(bigint)',
   'public.receptionist_handoff_internal(receptionist_chats,text)',
-  'public.receptionist_staff_chat(uuid)'
+  'public.receptionist_staff_chat(uuid)',
+  -- 0122: напоминание «родитель ждёт ответа» и расход бота — без грантов.
+  'public.receptionist_handoff_intents()',
+  'public.receptionist_unanswered_at(timestamptz)',
+  'public.center_ai_receptionist_used(uuid)'
 ]) as func,
 unnest(array['public', 'anon', 'authenticated']) as role_name;
 
@@ -281,6 +285,7 @@ select set_eq(
     ('receptionist_redact()'),
     ('receptionist_slots(bigint,uuid,uuid,date,integer)'),
     ('receptionist_stop(bigint)'),
+    ('receptionist_unanswered()'),
     ('ai_write_lesson_note(bigint,jsonb)'),
     ('arm_voice_request(text,bigint)'),
     ('bot_arm_action(bigint,text,uuid)'),

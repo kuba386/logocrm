@@ -358,6 +358,24 @@ export async function deliverStaffReplies(): Promise<void> {
   }
 }
 
+let remindingUnanswered = false
+
+/**
+ * Напоминание стойке «родитель ждёт ответа 15 минут» (0122): отбор, одно
+ * событие на ожидание и часы центра — в базе; доставка — общей очередью
+ * событий через n8n. Свой таймер, не цикл доставки ответов сотрудников:
+ * ошибка здесь не должна задерживать ответы родителям.
+ */
+export async function remindUnanswered(): Promise<void> {
+  if (remindingUnanswered) return
+  remindingUnanswered = true
+  try {
+    await rpc<number>('receptionist_unanswered', {})
+  } finally {
+    remindingUnanswered = false
+  }
+}
+
 async function deliverOnce(): Promise<void> {
   const queue = await rpc<{ message_id: string; telegram_chat_id: number; text: string }[]>('receptionist_outbox_claim', {})
   for (const item of queue) {

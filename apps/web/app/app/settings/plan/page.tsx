@@ -186,6 +186,11 @@ export default async function PlanPage() {
                   used={limits.usage.aiQuestionsMonth}
                   limit={limits.limits.aiQuestionsMonth}
                 />
+                <LimitRow
+                  title={t('plan', 'aiReceptionist')}
+                  used={limits.usage.aiReceptionistMonth}
+                  limit={limits.limits.aiReceptionistMonth}
+                />
               </CardContent>
             </Card>
           </div>
